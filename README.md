@@ -77,7 +77,11 @@ Player names are not sent. The IDs are gone when the race ends, except on the li
 
 ## Install (everybody)
 
-Download [ACR_W2W_RC3.zip](../../releases/download/v0.10.0-rc.3/ACR_W2W_RC3.zip), close the game, then pick one way:
+Download [ACR_W2W_RC3.zip](../../releases/download/v0.10.0-rc.3/ACR_W2W_RC3.zip), close the game, unblock the zip, then pick one way:
+
+**Unblock the zip first:** right-click it, open **Properties**, tick **Unblock** and press **OK**. If there is no Unblock box, there is nothing to do. Without this step, Windows can stop the mod's network part from starting, and the mod's logs show no error.
+
+**Installed RC3 already, and the Wheel to Wheel page says the network part didn't start?** Close the game, unblock the zip as above, unpack it again and install it again.
 
 **With the installer:** unpack the zip anywhere and double-click `Install.bat`. It finds the game through Steam, adds the mod loader (UE4SS) if you have none, and leaves your other mods alone. If Windows warns about it, choose **More info > Run anyway**.
 
