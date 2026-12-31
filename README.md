@@ -2,9 +2,9 @@
 
 Wheel to wheel for Assetto Corsa Rally: up to 6 of you on the same stage at the same time, seeing each other's real cars. No server to rent and no port to open: one of you hosts, the others type a code. Unofficial fan tool. No game file is changed.
 
-This is a fork of [ACR W2W by KnedlOF](https://github.com/KnedlOF/ACR_W2W_muliplayer), who made the mod. It starts from version 0.9.3 and is now at **0.10.0 RC3**, which has not been raced in the game yet.
+This is a fork of [ACR W2W by KnedlOF](https://github.com/KnedlOF/ACR_W2W_muliplayer), who made the mod. It starts from version 0.9.3 and is now at **0.10.0 RC4**, a test version that has not been run in the game yet.
 
-**[Download 0.10.0 RC3](../../releases/tag/v0.10.0-rc.3)** (test version) or see [what's new](#whats-new-since-093)
+**[Download 0.10.0 RC4](../../releases/tag/v0.10.0-rc.4)** (test version) or see [what's new](#whats-new-since-093)
 
 The original author's channels:
 
@@ -18,7 +18,7 @@ What the game doesn't allow is a second driver at the pedals. So the others' car
 
 **Playing together**
 - **No port forwarding.** The host gets an 8-letter code, and the code is all the others need. The PCs find each other and talk directly; where a router doesn't let them, the race's packets are passed on for them.
-- **Server browser.** A race is private unless the host makes it public. Public races are listed in the game and joined with one click.
+- **Server browser.** A race is private unless the host makes it public. Public races are listed in the game with the host's name and joined with one click.
 - **The race goes on when the host leaves.** Another player's PC takes over, with the same clock, laps, times and places. Who drops out can come back to the same place.
 - **Up to six players** instead of four, as a trial.
 - **Remove a player,** from the pause menu or with REMOVE beside the name on the page. **New code** asks whether the others stay or everybody goes.
@@ -43,22 +43,28 @@ What the game doesn't allow is a second driver at the pedals. So the others' car
 - Nobody can pose as the host to start or stop a race, and a race changes hands only when its host hands it over or is really gone.
 - Who was removed stays out, also after a new code or under a new host.
 
+**New in RC4**
+- **It starts after a download with a browser.** Windows marks such files, and RC3 then didn't start its network part and gave no reason. If the network part doesn't start, the Wheel to Wheel page now says why.
+- **Stages from mods.** When a player lacks the host's stage, the page tells whether it has to be installed or whether the game only has to be started again, and the host sees it too.
+- **The results can be closed,** with **CLOSE**, Enter, or B on a controller.
+- **The host's name** in the server browser. The browser says when its list is old, and the page shows the mod's version and asks you when a newer one is out.
+- The **Laps** row is always there for the host and says when a stage has none.
+- An error that could stop the others' cars for one picture after a jump is gone.
+
 **When something is off**
 - The mod writes `w2w.log` in its own folder. Codes, IP addresses, keys and folder names are taken out of it. Player names can be in it. Share only that file, never the `link` folder.
 
 ### Not tried yet
 
-- RC3 passes all 301 of its checks on Windows, and test players have joined through the live service, directly and passed on. It has **not been run in the game yet**. RC2, the version before it, has been raced by two PCs over the internet.
-- Not seen in the game: the server browser, taking over from a host, removing a player, the same hit for both, the ping column, and more than two real players.
-- Six players: how fast the game runs with five other cars around you is not known.
+- RC3 has been raced over the internet by three players. RC4 has **not been run in the game yet**. It passes all 316 of its checks on Windows, and test players on RC3 and RC4 have joined each other outside the game.
+- Six players: how fast the game runs with five other cars around you has not been measured.
 - A real race with the packets passed on has not been driven yet.
 
 ### Known limits
 
-- Everybody in a race needs RC3. It can't play with 0.9.3 or with RC1 or RC2.
-- In the game it still calls itself 0.9.3, and its update notice looks at the original project, not at this one. Look here for newer versions of this fork.
+- RC4 is made to race with RC3 too. It can't play with 0.9.3, RC1 or RC2.
 - A race joined by address instead of by code can't be carried on by another player when the host leaves.
-- On one slow laptop, RC2 moved the player's own car once in a race as if it had hit something. The cause is not known; RC3 writes it to the log when it happens.
+- Now and then the game itself puts a car back, also near the start or at speed near the edge of the road. What sets it off is not known yet; the log says when it happens.
 - The race's packets are not encrypted, and the two IDs the service uses for bans are only what the mod itself reports.
 - After a hit, your car can get a small second push when the two PCs agree on it.
 
@@ -69,19 +75,15 @@ Races by code and the server browser use a small service on Cloudflare at `acrw2
 | What | Why |
 |---|---|
 | Your IP address and ports, as with any connection | so that the PCs can find each other. Who joins a race can see the host's, and the host theirs |
-| From the host: the stage, laps, number of players, whether the race is public, the version of the mod | for the server browser, and for the admin to see that the service works. The admin sees private races too, without their code |
+| From the host: the stage, laps, number of players, whether the race is public, the version of the mod, and, only while the race is public, the host's name in the game | for the server browser, and for the admin to see that the service works. The admin sees private races too, without their code |
 | An ID made from a random number the mod keeps on your PC and the PC's name. It can't be read back from the ID | so that somebody who spoils races can be kept out |
 | Your **Steam ID**, read from the Windows registry | the same, as a second mark, because the first changes when the mod's files are deleted |
 
-Player names are not sent. The IDs are gone when the race ends, except on the list of who is banned, and other players never see them. The service's admin can close a race and ban an ID. With the service out of reach the mod still works by address, see [Which address?](#which-address), and then nothing is sent to it.
+No other player's name is sent, and none from a private race. Who takes over a public race from its host is listed without a name until they choose **PUBLIC** themselves. The IDs are gone when the race ends, except on the list of who is banned, and other players never see them. The service's admin can close a race and ban an ID. With the service out of reach the mod still works by address, see [Which address?](#which-address), and then nothing is sent to it.
 
 ## Install (everybody)
 
-Download [ACR_W2W_RC3.zip](../../releases/download/v0.10.0-rc.3/ACR_W2W_RC3.zip), close the game, unblock the zip, then pick one way:
-
-**Unblock the zip first:** right-click it, open **Properties**, tick **Unblock** and press **OK**. If there is no Unblock box, there is nothing to do. Without this step, Windows can stop the mod's network part from starting, and the mod's logs show no error.
-
-**Installed RC3 already, and the Wheel to Wheel page says the network part didn't start?** Close the game, unblock the zip as above, unpack it again and install it again.
+Download [ACR_W2W_RC4.zip](../../releases/download/v0.10.0-rc.4/ACR_W2W_RC4.zip), close the game, then pick one way:
 
 **With the installer:** unpack the zip anywhere and double-click `Install.bat`. It finds the game through Steam, adds the mod loader (UE4SS) if you have none, and leaves your other mods alone. If Windows warns about it, choose **More info > Run anyway**.
 
@@ -115,7 +117,7 @@ The host can also set, with the mouse or with the arrow keys and Enter:
 - **Seconds between cars:** a slider. Start one after another. Everybody's time counts from their own start.
 - **Start by itself:** turn it off to start with F9 when you like.
 - **Dust clouds behind cars**, for everybody: **FULL** as in the game, or **LESS**, which takes away the cloud of snow or dust that hangs behind the others, so you see past them. In the replay your own car has none either. Flying snow and stones stay.
-- **Laps**, 1 to 20, on every stage that goes round, such as Livigno, also on circuits from mods. The row appears once you have picked such a stage. Everybody starts on the grid before the line, not in the pits. The race ends at the line after the last lap: stop anywhere, there is no marshal. Who cuts a corner is found again where they come back to the road; who leaves out half a lap has to drive it again.
+- **Laps**, 1 to 20, on every stage that goes round, such as Livigno, also on circuits from mods. Pick the stage in the game first, then set the laps on the Wheel to Wheel page; they can't be changed while you are on the stage. Everybody starts on the grid before the line, not in the pits. The race ends at the line after the last lap: stop anywhere, there is no marshal. Who cuts a corner is found again where they come back to the road; who leaves out half a lap has to drive it again.
 
 Everybody starts every race with a whole car, also after a restart.
 
@@ -130,8 +132,8 @@ It runs in the game's Free Practice, but only when you go there with **To the st
 ## Which address?
 
 - **Same house:** nothing to do, the host's page shows the right address.
-- **Over the internet:** the code is enough. A small service on Cloudflare introduces the PCs to each other, they then talk directly, and where a router doesn't let them, Cloudflare passes the race's packets on. The service sees the players' addresses while they connect; it keeps no names.
-- **Private or public:** a race is private by itself: only who has the code can join, and it is in no list. With **Who can join** on **PUBLIC** it stands in the **Server browser** of everybody else's Wheel to Wheel page, with its stage, laps and number of players, and anybody can join with one click. Who joins a race can see the host's IP address, and the host theirs; so only make a race public if that is fine with you. Back on **PRIVATE** it leaves the list, but who has seen the code can still use it until you press **New code**.
+- **Over the internet:** the code is enough. A small service on Cloudflare introduces the PCs to each other, they then talk directly, and where a router doesn't let them, Cloudflare passes the race's packets on. The service sees the players' addresses while they connect.
+- **Private or public:** a race is private by itself: only who has the code can join, and it is in no list. With **Who can join** on **PUBLIC** it stands in the **Server browser** of everybody else's Wheel to Wheel page, with your name, its stage, laps and number of players, and anybody can join with one click. Who joins a race can see the host's IP address, and the host theirs; so only make a race public if you are fine with showing your name and address. Back on **PRIVATE** it leaves the list, but who has seen the code can still use it until you press **New code**.
 - **What the service gets to know:** see [The join service](#the-join-service).
 - **Without the service:** everybody installs the same virtual network, such as Tailscale, before the host presses **Host a race**. The page shows an IP address and a short code when the service can't be reached.
 - **Or with an open port:** in the same case the host turns on **Use public IP** on the page and gives the others that address and the code. The router must also pass UDP port 27960 on to the host's PC (port forwarding); the page shows to which address. To find the public address, the mod asks a public STUN server of Google or Cloudflare, and only when you turn this on.
@@ -146,21 +148,22 @@ Host a race and set **Test drivers** to 1 up to 5.
 
 ## If something is off
 
-- **"Not the same version":** everybody needs the same version of ACR W2W. This one can't play with 0.9.3 or any older one.
+- **"Not the same version":** your version and the host's can't race together. Take the newest one, both of you. The Wheel to Wheel page shows yours at the bottom right.
 - **It runs slower with others close by:** three more whole cars cost something. With three around you expect about a quarter less (88 down to 61-66 on our test PC, in Sweden). Up to six can race; how fast it runs with five around you has not been measured yet.
+- **"The mod's network part didn't start":** the page says why. An antivirus program may have taken a file away, or Windows doesn't let the game write into the mod's folder.
 - **No Wheel to Wheel tile:** the zip is unpacked in the wrong place. `dwmapi.dll` must be next to `acr.exe`.
 - **A short hitch every second, even alone:** if you also use ACR Recce and moved its folder, open ACR Recce from the new place and put it in the game again.
 - **A short hitch when others come or go:** the game's physics sorts them in. It passes after a few seconds.
 - **"No answer from the host":** wrong address, or the host's firewall or router blocks the port.
 - **"There is no way through to the host":** a network on the way blocks UDP altogether, as some offices and hotels do. Try another network.
-- **"You don't have the host's stage":** the page says which one. Is it from a mod, such as Costa Brava, download and install that mod, then start the game again. Everybody needs the same version of it. The host sees who doesn't have the stage, and can pick another one or start without them.
+- **"You don't have the host's stage":** the page says which one. Is it from a mod, such as Costa Brava, download and install that mod, then start the game again: it reads new stages only when it starts. A stage that ACR Launcher puts under **Mod stages** has to be installed with ACR Launcher. Everybody needs the same version of it. The host sees who doesn't have the stage, and can pick another one or start without them.
 - **You don't see somebody:** they are on another stage, or not in Free Practice.
 - **Somebody's car is a Citroen Xsara and shouldn't be:** they drive a car from a mod. Everybody sees the standard livery of a car, not your own.
 - Don't use it together with the Recce mode of ACR Recce: pick the normal Free Practice.
 
 ## Is there a newer version?
 
-The Wheel to Wheel page tells you. For that the mod reads one small file from the original project's page on GitHub each time the game starts, so it doesn't know about newer versions of this fork. It sends nothing about you, and it downloads and installs nothing by itself.
+The Wheel to Wheel page shows your version at the bottom right and asks you when a newer one is out, test versions too. **Get version** opens its download page in your browser, **Not now** puts the question away until you start the game again. When players with the new version can't race with yours, it says so. For that the mod reads one small file from this project on GitHub, once, when you open the page. It sends nothing about you, and it downloads and installs nothing by itself.
 
 ## For developers
 

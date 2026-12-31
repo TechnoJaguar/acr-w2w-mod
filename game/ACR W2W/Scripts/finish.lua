@@ -14,7 +14,7 @@ function finish.stage(at, last, length) -- once per stage. at: how far along the
     stop = nil; round = at == nil; if round then stop = last; return stop end; for _, o in ipairs(FindAllOf("BC_EndSequenceTrigger_C") or {}) do if ok(o) and o:GetFullName():find("PersistentLevel") then local d = at(o); if d and d > last and (not stop or d < stop) then stop = d end end end
     stop = stop or math.min(last + 15000, math.max(last + 2000, (length or last + 15000) - 3000)); return stop
 end
-function finish.reset() stood = nil; finish.home = false end -- a new race
+function finish.reset() stood = nil; finish.home = false; finish.shut = nil; finish.final = nil end -- a new race
 -- each picture: s cm along the road, speed cm/s, done >= 0 once over the finish. Returns whether the player stands at the marshal (it stays so), and the metres still to go
 function finish.step(done, s, speed, now)
     if done < 0 or not stop then finish.home = false; stood = nil; return false end; if finish.home then return true end
@@ -29,7 +29,7 @@ local CARS = { AlfaRomeoGiuliaGTAJunior1300 = "Alfa Romeo Giulia GTA 1300 Junior
 local function car_name(id) local n = (id or ""):match("([^/]+)$") or ""; return CARS[n] or n:gsub("(%l)(%u)", "%1 %2"):gsub("_", " ") end
 local function clock(s) local ms = math.floor(s * 1000 + 0.5); return string.format("%02d:%02d.%03d", ms // 60000, ms // 1000 % 60, ms % 1000) end
 local function part(t, k) if not t[k] or t[k] <= 0 then return end; if k == 1 then return t[1] end; return t[k - 1] and t[k - 1] > 0 and t[k] - t[k - 1] or nil end
-local WIDE, LEFT, TOP, HIGH, MOST = 1740, -870, 230, 56, 6 -- as wide as the game's own table; as many rows as there may ever be players: six of them and their sectors still fit the screen
+local SHUT = 670; local WIDE, LEFT, TOP, HIGH, MOST = 1740, -870, 230, 56, 6 -- as wide as the game's own table; as many rows as there may ever be players: six of them and their sectors still fit the screen
 local page
 local function make(class, outer) return StaticConstructObject(StaticFindObject("/Script/UMG." .. class), outer) end
 local function widget(pc, name) local p = BOARDS .. name .. "." .. name .. "_C"; local c = StaticFindObject(p); if not ok(c) then LoadAsset(p); c = StaticFindObject(p) end; if not ok(c) then error("no " .. name, 0) end; local w = StaticFindObject("/Script/UMG.Default__WidgetBlueprintLibrary"):Create(pc, c, pc); if not ok(w) then error("can't make " .. name, 0) end; return w end
@@ -41,15 +41,36 @@ local function build(pc)
     local function box(x, y, wide, high, c, a) local b = make("Border", tree); b:SetBrushColor(rgb(c, a)); return place(b, x, y, wide, high) end
     local function text(name, x, y, wide, size, c, just) local t = make("TextBlock", tree); if ok(font) then t.Font.FontObject = font end; t.Font.Size = size; t:SetJustification(just); t:SetColorAndOpacity({ SpecifiedColor = rgb(c), ColorUseRule = 0 }); p.text[name] = t; p.slots[name] = place(t, x, y, wide, size * 2) end
     p.slots.back = box(LEFT - 40, TOP - 110, WIDE + 80, 200, DARK, 0.93); box(LEFT - 40, TOP - 110, WIDE + 80, 4, RED, 1)
-    text("title", LEFT, TOP - 96, 700, 30, WHITE, 0); text("stage", LEFT + WIDE - 900, TOP - 86, 900, 18, GREY, 2); text("under", LEFT, TOP, WIDE, 18, GREY, 0)
+    text("title", LEFT, TOP - 96, 700, 30, WHITE, 0); text("stage", LEFT + WIDE - 1120, TOP - 86, 900, 18, GREY, 2); text("under", LEFT, TOP, WIDE, 18, GREY, 0)
     p.head = widget(pc, "WB_PostRaceOverallHeader"); place(p.head, LEFT, TOP - 40, WIDE, 40); p.head2 = widget(pc, "WB_PostRaceLeaderboarSectorsHeader"); p.slots.head2 = place(p.head2, LEFT, TOP, WIDE, 40)
     for i = 1, MOST do p.rows[i] = widget(pc, "WB_PostRaceSingleEventOverallRow"); place(p.rows[i], LEFT, TOP + (i - 1) * HIGH, WIDE, HIGH - 4); p.parts[i] = widget(pc, "WB_PostRaceSingleEventSectorsRow"); p.slots["part" .. i] = place(p.parts[i], LEFT, TOP, WIDE, HIGH - 4) end
     for _, r in ipairs(p.rows) do for _, k in ipairs({ "pilotFlag", "CoDriverHorizontalBox", "PenaltyIcon", "PositionImage", "Separator" }) do pcall(function() r[k]:SetVisibility(1) end) end end
     for _, r in ipairs(p.parts) do for _, k in ipairs({ "pilotFlag", "CoDriverHorizontalBox", "Separator" }) do pcall(function() r[k]:SetVisibility(1) end) end end
-    for _, t in ipairs({ p.head, p.rows[1], p.rows[2], p.rows[3], p.rows[4] }) do for _, k in ipairs({ "CategoryTextBlock", "PenaltyTextBlock", "PositionImage" }) do pcall(function() show_it(t[k], false) end) end end -- nothing to say in these columns
-    for _, t in ipairs({ p.head2, p.parts[1], p.parts[2], p.parts[3], p.parts[4] }) do for k = 1, 6 do pcall(function() local o = t["Sector" .. k]; show_it(o, true); show_it(o:GetParent(), true) end) end end
-    for _, t in ipairs({ p.head, p.head2, p.rows[1], p.rows[2], p.rows[3], p.rows[4], p.parts[1], p.parts[2], p.parts[3], p.parts[4] }) do t:SetClipping(1) end -- the game's coloured bars are longer than its table
-    w:AddToViewport(5); w:SetVisibility(3); return p
+    local tops, subs, all = { p.head }, { p.head2 }, { p.head, p.head2 }; for i = 1, MOST do tops[#tops + 1] = p.rows[i]; subs[#subs + 1] = p.parts[i]; all[#all + 1] = p.rows[i]; all[#all + 1] = p.parts[i] end -- every row, the fifth and sixth too
+    for _, t in ipairs(tops) do for _, k in ipairs({ "CategoryTextBlock", "PenaltyTextBlock", "PositionImage" }) do pcall(function() show_it(t[k], false) end) end end -- nothing to say in these columns
+    for _, t in ipairs(subs) do for k = 1, 6 do pcall(function() local o = t["Sector" .. k]; show_it(o, true); show_it(o:GetParent(), true) end) end end
+    for _, t in ipairs(all) do t:SetClipping(1) end -- the game's coloured bars are longer than its table
+    p.shut = make("Button", tree); pcall(function() p.shut.IsFocusable = false end); --[[ a click must not take the keyboard away from the game ]] p.shut:SetBackgroundColor(rgb(RED, 0.9)); place(p.shut, SHUT, TOP - 96, 200, 36); text("shut", SHUT, TOP - 88, 200, 13, WHITE, 1); p.text.shut:SetText(FText("CLOSE    Enter / B")); p.text.shut:SetVisibility(3) -- the text lets the click through to the button
+    w:AddToViewport(5); w:SetVisibility(0); return p
+end
+-- Closing the page: for this player only, and only the page. A click on CLOSE, Enter, or B on a controller; Enter or B brings it back. A key that is already down when the page comes doesn't count.
+local layout, armed, mouse_was
+local function mouse(pc, on) -- the page brings the mouse along while it is there
+    if on == (mouse_was ~= nil) then return end; pcall(function() if on then mouse_was = pc.bShowMouseCursor and 1 or 0; pc.bShowMouseCursor = true else pc.bShowMouseCursor = mouse_was == 1; mouse_was = nil end end); if not on then mouse_was = nil end
+end
+local function clicked(pc) -- on the button itself, or, where the game keeps the mouse to itself, the left button while the mouse is over where CLOSE stands
+    if not page or page.hidden or not ok(page.shut) then return false end; if page.shut:IsPressed() then return true end
+    local hit = false; pcall(function() if not pc:IsInputKeyDown({ KeyName = FName("LeftMouseButton") }) then return end; layout = layout or StaticFindObject("/Script/UMG.Default__WidgetLayoutLibrary"); local m, size, scale = layout:GetMousePositionOnViewport(pc), layout:GetViewportSize(pc), layout:GetViewportScale(pc)
+        local x, y = m.X - size.X / scale / 2, m.Y; hit = x >= SHUT and x <= SHUT + 200 and y >= TOP - 96 and y <= TOP - 60 end); return hit
+end
+function finish.pressed(pc)
+    local down = clicked(pc); if not down then for _, k in ipairs({ "Enter", "Gamepad_FaceButton_Right" }) do local good, d = pcall(function() return pc:IsInputKeyDown({ KeyName = FName(k) }) end); down = down or good and d end end
+    if not down then armed = true; return false end; if not armed then return false end; armed = false; return true
+end
+-- on: the results would be shown now; final: everybody is in. Says whether they are to be shown. What was closed while waiting for the others comes back once with the final result.
+function finish.wanted(pc, on, final, paused)
+    if paused then mouse_was = nil end; --[[ in its own menu the game has the mouse: it is not taken away there ]] if not on then armed = nil; mouse(pc, false); return false end; if finish.final ~= final then finish.final = final; finish.shut = nil end
+    if finish.pressed(pc) then finish.shut = not finish.shut end; mouse(pc, not finish.shut); return not finish.shut
 end
 local function put(id, o, s, c) local k = s .. (c and table.concat(c, ",") or ""); if page.was[id] == k then return end; page.was[id] = k; if ok(o) then o:SetText(FText(s)); if c then o:SetColorAndOpacity({ SpecifiedColor = rgb(c), ColorUseRule = 0 }) end end end
 local function seen(id, o, on) if page.was["v" .. id] ~= on then page.was["v" .. id] = on; o:SetVisibility(on and 3 or 1) end end
@@ -64,7 +85,7 @@ local function stage_name(id) -- as the game writes it, else the words of its sh
 end
 -- rows, best first: { name, car, fin = ms or -1, splits, me, s = nil if not here any more }. sectors: how many the stage has
 function finish.show(pc, rows, sectors, stage, under, names)
-    if page and not ok(page.w) then page = nil end; if not page then page = build(pc) end; if page.hidden then page.hidden = nil; page.w:SetVisibility(3) end; if not page.open then page.open = true; game_info(false); page.stage = stage_name(stage) end
+    if page and not ok(page.w) then page = nil end; if not page then page = build(pc) end; if page.hidden then page.hidden = nil; page.w:SetVisibility(0) end; if not page.open then page.open = true; game_info(false); page.stage = stage_name(stage) end
     if page.count ~= #rows then page.count = #rows; local y = TOP + #rows * HIGH + 66; page.slots.head2:SetPosition({ X = LEFT, Y = y - 40 }); for i = 1, MOST do page.slots["part" .. i]:SetPosition({ X = LEFT, Y = y + (i - 1) * HIGH }) end; y = y + #rows * HIGH + 14; page.slots.under:SetPosition({ X = LEFT, Y = y }); page.slots.back:SetSize({ X = WIDE + 80, Y = y + 50 - (TOP - 110) }) end
     put("title", page.text.title, "RESULTS"); put("stage", page.text.stage, page.stage); put("under", page.text.under, under or "")
     local best = {}; for k = 1, sectors do for _, r in ipairs(rows) do local t = part(r.splits, k); if t and (not best[k] or t < best[k]) then best[k] = t end end end
@@ -76,6 +97,6 @@ function finish.show(pc, rows, sectors, stage, under, names)
             for k = 1, 6 do local t = k <= sectors and part(r.splits, k); put("s" .. i .. k, b["Sector" .. k], t and clock(t) or k <= sectors and "-" or "", t and t == best[k] and GREEN or t and WHITE or GREY) end end end
     for k = 1, 6 do put("h" .. k, page.head2["Sector" .. k], k <= sectors and (names and names[k] or "Sector " .. k) or "") end
 end
-function finish.hide() if page and not page.hidden then page.hidden = true; page.open = nil; pcall(game_info, true); if ok(page.w) then page.w:SetVisibility(1) end end end
-function finish.close() local p = page; page = nil; pcall(game_info, true); if p and ok(p.w) then p.w:RemoveFromParent() end end -- leaving the stage
+function finish.hide() if page and not page.hidden then page.hidden = true; page.open = nil; pcall(game_info, true); if ok(page.w) then page.w:SetVisibility(1) end end end -- the mouse is taken back by finish.wanted, which knows the player's controller
+function finish.close() local p = page; page = nil; finish.shut = nil; finish.final = nil; armed = nil; mouse_was = nil; pcall(game_info, true); if p and ok(p.w) then p.w:RemoveFromParent() end end -- leaving the stage
 return finish

@@ -3,9 +3,9 @@
 -- It only does something in Free Practice, offline, while you are in a race of the Wheel to Wheel page: nothing it does can reach the game's own leaderboards or lobbies.
 local U = require("UEHelpers"); local M = require("motion"); local contact, loading, course = require("contact"), require("loading"), require("course"); local N, F = require("notes"), require("finish"); local tape, scars, dust = require("replay"), require("damage"), require("dust"); local life, names = require("life"), require("tags")
 local here = debug.getinfo(1, "S").source:gsub("^@", ""):match("^(.*[/\\])") or ""
-local log; do local n = 0; function log(s) s = tostring(s):gsub("[A-Za-z]:[\\/][^\n\"']*[\\/]", ""); print("[ACR W2W] " .. s .. "\n"); n = n + 1; if n > 500 then return end; pcall(function() local f = io.open(here .. "../link/said.txt", n == 1 and "wb" or "ab"); if f then f:write((s:gsub("[\r\n]+", " / ")), "\n"); f:close() end end) end end --[[ the library puts it into w2w.log too: one file tells it all ]] -- never a folder of this PC: players post this log, and the folder may have their name in it
+local log; do local n = 0; pcall(function() io.open(here .. "../link/said.txt", "wb"):close() end) --[[ what the last game said is in w2w.log already ]] function log(s) s = tostring(s):gsub("[A-Za-z]:[\\/][^\n\"']*[\\/]", ""); print("[ACR W2W] " .. s .. "\n"); n = n + 1; if n > 500 then return end; pcall(function() local f = io.open(here .. "../link/said.txt", n == 1 and "wb" or "ab"); if f then f:write((s:gsub("[\r\n]+", " / ")), "\n"); f:close() end end) end end --[[ the library puts it into w2w.log too: one file tells it all ]] -- never a folder of this PC: players post this log, and the folder may have their name in it
 local link = here .. "../link/"
-do local door, e = package.loadlib((here .. "../net/W2WDoor.dll"):gsub("/", "\\"), "start"); if not door then log("the net folder is missing or blocked: " .. tostring(e)); return end; door() end
+require("door").open(here, log) -- without it the page in the menu still comes, and says why
 
 local G, K, KM = StaticFindObject("/Script/Engine.Default__GameplayStatics"), StaticFindObject("/Script/Engine.Default__KismetSystemLibrary"), StaticFindObject("/Script/Engine.Default__KismetMathLibrary")
 local function ok(o) return o and o:IsValid() or false end
@@ -48,7 +48,7 @@ local function columns() if loop and loop.laps > 1 then local t = {}; for k = 1,
 local circuits, facing, tries = {}, {}, {}
 local function is_circuit(name, c) -- what the game's table says of the stage, for modded ones too; without a word there, what its road looks like
     if circuits[name] == nil then local said; pcall(function() said = StaticFindObject("/Game/Data/Database/Main/TrackSelection/DT_TracksVariants.DT_TracksVariants"):FindRow(name).bIsCircuit end)
-        local a, b = c:GetLocationAtDistanceAlongSpline(0, 1), c:GetLocationAtDistanceAlongSpline(c:GetSplineLength(), 1); local shut = c:IsClosedLoop() or (a.X - b.X) ^ 2 + (a.Y - b.Y) ^ 2 < (said and 10000 or 2000) ^ 2; circuits[name] = shut and said ~= false end; return circuits[name]
+        local a, b = c:GetLocationAtDistanceAlongSpline(0, 1), c:GetLocationAtDistanceAlongSpline(c:GetSplineLength(), 1); local shut = c:IsClosedLoop() or (a.X - b.X) ^ 2 + (a.Y - b.Y) ^ 2 < (said and 10000 or 2000) ^ 2; circuits[name] = shut and said ~= false; if shut and said == false then log("the road of " .. name .. " goes round (" .. (c:IsClosedLoop() and "a closed line" or "its ends are near each other") .. "), but the game's list says it is no circuit: no laps") end end; return circuits[name]
 end
 local function faces(name, c, pawn) -- which way round the cars stand at the start: only asked when the sectors don't tell it
     if facing[name] then return facing[name] end; local way = 1; pcall(function() local l, a = pawn:K2_GetActorLocation(), math.rad(pawn:K2_GetActorRotation().Yaw); local d = c:GetDistanceAlongSplineAtSplineInputKey(c:FindInputKeyClosestToWorldLocation(l)); local long = c:GetSplineLength(); local p, q = c:GetLocationAtDistanceAlongSpline((d - 300) % long, 1), c:GetLocationAtDistanceAlongSpline((d + 300) % long, 1); if (q.X - p.X) * -math.sin(a) + (q.Y - p.Y) * math.cos(a) < 0 then way = -1 end end); facing[name] = way; return way
@@ -118,7 +118,7 @@ end
 local own = { value = 0 }
 function own.leap(o, s, now) -- for the log: another car that is suddenly somewhere else, and how far along the road that is
     local w = o.motion.last; if not w or w.seq == s.seq then return end; local far, d = math.sqrt((s.x - w.x) ^ 2 + (s.y - w.y) ^ 2), math.max(0, s.t - w.t)
-    if far > 1500 + 1.5 * d * math.sqrt(math.max(w.vx ^ 2 + w.vy ^ 2, s.vx ^ 2 + s.vy ^ 2)) and not (o.leapt and now - o.leapt < 1 and now >= o.leapt) then o.leapt = now; log(string.format("the car of player %d leapt %d m, from %.2f to %.2f km, %.1f s after the news before", o.id, far / 100, w.s / 100000, s.s / 100000, d)) end
+    if far > 1500 + 1.5 * d * math.sqrt(math.max(w.vx ^ 2 + w.vy ^ 2, s.vx ^ 2 + s.vy ^ 2)) and not (o.leapt and now - o.leapt < 1 and now >= o.leapt) then o.leapt = now; log(string.format("the car of player %d leapt %d m, from %.2f to %.2f km, %.1f s after the news before", o.id, math.floor(far / 100 + 0.5), w.s / 100000, s.s / 100000, d)) end
 end
 -- For the log: your own car is suddenly somewhere else, turned round or stopped dead. Who did it, where, how near the others were, and the hardest push of the last 2 s from a touch
 function own.push(now, x, y) local p = own.pushed; local hard = math.sqrt(x * x + y * y); if not p or now - p[1] > 2 or now < p[1] or hard >= p[2] then own.pushed = { now, hard } end end
@@ -132,7 +132,14 @@ function own.jump(o, n, s, line, others, wide)
     own.jumped = n.t; local near; for _, c in pairs(others) do if c.pos and not c.gone then local d = math.sqrt((c.pos.X - o.x) ^ 2 + (c.pos.Y - o.y) ^ 2) / 100; if not near or d < near then near = d end end end
     local put, push = own.put, own.pushed; local ours = put and n.t >= put[1] and n.t - put[1] < 1 and put[2]; own.put = nil
     log(string.format("your car %s, moved by %s: %.1f m along the ground, %.1f m up, turned %d degrees, %d to %d km/h, in %d ms, at %.3f km, %.1f m from the middle of the road; %s; %s", what, ours or "the game", far / 100, (n.z - o.z) / 100, math.floor(turn + 0.5), math.floor(was * 0.036 + 0.5), math.floor(is * 0.036 + 0.5), math.floor(dt * 1000 + 0.5), ((s or 0) - (line or 0)) / 100000, (wide or 0) / 100,
-        near and string.format("the nearest other car was %.1f m away", near) or "no other car in sight", push and n.t >= push[1] and n.t - push[1] < 2 and string.format("pushed by %d km/h %.2f s before", math.floor(push[2] * 0.036 + 0.5), n.t - push[1]) or "no push from a touch before"))
+        near and string.format("the nearest other car was %.1f m away", near) or "no other car in sight", push and n.t >= push[1] and n.t - push[1] < 2 and string.format("pushed by %d km/h %.2f s before", math.floor(push[2] * 0.036 + 0.5), n.t - push[1]) or "no push from a touch before") .. (ours and "" or "; " .. own.boxes(o.x, o.y)))
+end
+-- Does the game put a car back that touches the crowd? Its own names for such places, how many there are, and how far the nearest is: only looked for when a car was moved, and once on the grid
+function own.boxes(x, y)
+    local t = {}; for _, k in ipairs({ "CrowdCharacterRespawnBoxComponent", "RespawnBoxComponent", "RespawnPlanes" }) do
+        local n, near = 0, nil; pcall(function() for _, b in ipairs(FindAllOf(k) or {}) do if ok(b) then local p = k == "RespawnPlanes" and b:K2_GetActorLocation() or k ~= "RespawnPlanes" and b:K2_GetComponentLocation(); n = n + 1; local d = math.sqrt((p.X - x) ^ 2 + (p.Y - y) ^ 2) / 100; if not near or d < near then near = d end end end end)
+        t[#t + 1] = string.format("%s %d", k, n) .. (near and string.format(", nearest %.1f m", near) or "")
+    end; return table.concat(t, "; ")
 end
 local function my_lamps(pawn, now) -- what the others should see on my car
     if now < (own.next or 0) and now > (own.next or 0) - 1 then return own.value end; own.next = now + 0.2; local id = pawn:GetFullName()
@@ -315,7 +322,7 @@ end
 local function to_grid(pawn)
     local s = math.max(500, line - LEAD - app.slot * GAP); local side = app.slot % 2 == 0 and -90 or 90; local x, y, z = point(s); local dx, dy, dz = ahead(s, 200); local n = math.sqrt(dx * dx + dy * dy)
     x = x - dy / n * side; y = y + dx / n * side; local rot = KM:MakeRotFromYZ({ X = dx, Y = dy, Z = dz }, { X = 0, Y = 0, Z = 1 }); local q = KM:Conv_RotatorToQuaternion(rot) -- the game builds its cars sideways: they drive along their Y
-    pawn:SetPhysicsTransform({ Translation = { X = x, Y = y, Z = z + 15 }, Rotation = { X = q.X, Y = q.Y, Z = q.Z, W = q.W }, Scale3D = { X = 1, Y = 1, Z = 1 } }, true); course.put(s); placed = { x, y }; own.put = { app.game, "the mod, to the grid" }; me.safe = nil; if loop then pcall(function() pc.PlayerState.RaceStateData.bRaceTimeValid = true end) end; locked = nil; lock(false); hold = { x, y, app.game + 0.7 }; N.back(app.game); log("race " .. app.race .. ": grid place " .. app.slot + 1)
+    pawn:SetPhysicsTransform({ Translation = { X = x, Y = y, Z = z + 15 }, Rotation = { X = q.X, Y = q.Y, Z = q.Z, W = q.W }, Scale3D = { X = 1, Y = 1, Z = 1 } }, true); course.put(s); placed = { x, y }; own.put = { app.game, "the mod, to the grid" }; me.safe = nil; if loop then pcall(function() pc.PlayerState.RaceStateData.bRaceTimeValid = true end) end; locked = nil; lock(false); hold = { x, y, app.game + 0.7 }; N.back(app.game); log("race " .. app.race .. ": grid place " .. app.slot + 1); if own.asked ~= stage then own.asked = stage; log("on the grid, places where the game puts cars back: " .. own.boxes(x, y)) end
 end
 local function run_race(pawn, now, l, pushing)
     app.game = now
@@ -387,7 +394,7 @@ local function panel(now)
 end
 local frame = 0
 local function draw(now, pawn)
-    local paused = G:IsGamePaused(pc); local sheet = not paused and (F.home or app.phase == 3 and (not me.n or me.n.vx ^ 2 + me.n.vy ^ 2 < 80 ^ 2)); --[[ the results may come while somebody who stood still drives on after all: not over their windscreen ]] local vis = (paused or sheet) and 1 or 3; if hud.vis ~= vis then hud.vis = vis; hud.w:SetVisibility(vis) end; if not sheet then F.hide() end; if paused then return end
+    local paused = G:IsGamePaused(pc); local sheet = not paused and (F.home or app.phase == 3 and (not me.n or me.n.vx ^ 2 + me.n.vy ^ 2 < 80 ^ 2)); sheet = F.wanted(pc, sheet and true or false, app.phase == 3, paused); --[[ the player may close them. The results may come while somebody who stood still drives on after all: not over their windscreen ]] local vis = (paused or sheet) and 1 or 3; if hud.vis ~= vis then hud.vis = vis; hud.w:SetVisibility(vis) end; if not sheet then F.hide() end; if paused then return end
     if sheet then if now >= hud.next or now < hud.next - 1 then hud.next = now + 0.2; F.show(pc, standing(), math.min(6, #marks - 1), stage, app.phase == 3 and (app.host and "Press F9 for another race" or "The host can start another race") or "Waiting for the others", columns()) end; return end
     if now >= hud.next or now < hud.next - 1 then hud.next = now + 0.1; panel(now) end
     life.rank(others, now); dust.thin = menu.thin(); if frame % 10 == 0 then local e = pc.PlayerCameraManager; dust.order(others, e:GetCameraLocation(), e:GetCameraRotation().Yaw, me.n) end; names.show(hud.tags, others, pc, now, menu.tags(), COLOUR, function(c) return (c.state.s or 0) > (me.s or 0) end)

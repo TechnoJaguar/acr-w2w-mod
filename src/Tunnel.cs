@@ -139,7 +139,7 @@ namespace W2W
         /// <summary>The public races that can be joined now, one a line: see Races.</summary>
         public static string List(string url)
         {
-            var q = (HttpWebRequest)WebRequest.Create(url.TrimEnd('/') + "/v1/races"); q.Timeout = q.ReadWriteTimeout = 8000; q.UserAgent = "acr-w2w"; q.Accept = "text/plain"; q.AllowAutoRedirect = false; using (var r = (HttpWebResponse)q.GetResponse()) { if (r.StatusCode != HttpStatusCode.OK || !(r.ContentType ?? "").StartsWith("text/plain")) throw new IOException("something on the way answered instead of it"); return Read(r); }
+            var q = (HttpWebRequest)WebRequest.Create(url.TrimEnd('/') + "/v1/races"); q.Timeout = q.ReadWriteTimeout = 8000; q.UserAgent = "acr-w2w"; q.Accept = "text/plain"; q.AllowAutoRedirect = false; using (var r = (HttpWebResponse)q.GetResponse()) { if (r.StatusCode != HttpStatusCode.OK || !(r.ContentType ?? "").StartsWith("text/plain")) throw new IOException("something on the way answered instead of it"); var s = Read(r); if (s != "end\n" && !s.EndsWith("\nend\n")) throw new IOException("only a part of it came"); return s; /* an answer that isn't whole must not look like "no races" */ }
         }
         static string Read(HttpWebResponse r) { using (var s = r.GetResponseStream()) { var m = new MemoryStream(); var b = new byte[4096]; int n; while ((n = s.Read(b, 0, b.Length)) > 0) { m.Write(b, 0, n); if (m.Length > 600000) throw new IOException("too much"); } return Encoding.UTF8.GetString(m.ToArray()); } }
         static string Field(string t, string name) { var l = t.Split('\n').FirstOrDefault(x => x.StartsWith(name + "|")); return l == null ? "" : l.Substring(name.Length + 1).Trim(); }
@@ -167,7 +167,13 @@ namespace W2W
     /// <summary>The server browser's list. It comes from outside: whatever isn't exactly right is left out.</summary>
     public static class Races
     {
-        public class One { public string Code, Phase, Title; public int Laps, Players, Most; }
+        public class One { public string Code, Phase, Title, Host; public int Laps, Players, Most; }
+        /// <summary>For the log, each time the list came: how many races, and why some aren't shown. Never a code or a name. Full and private races aren't in the list at all.</summary>
+        public static string Story(string s, int shown, int others, int wire, int ms)
+        {
+            var all = s.Split('\n').Where(x => x.StartsWith("race|")).ToList(); int odd = all.Count - shown - others, w; var wires = all.Select(x => x.Trim().Split('|')).Where(f => f.Length > 7 && int.TryParse(f[7], out w) && w != wire).Select(f => int.Parse(f[7])).Distinct().OrderBy(x => x).Take(5);
+            return "server browser: " + all.Count + " public race(s) with a free seat, " + shown + " shown" + (others > 0 ? ", " + others + " hidden: another version (wire " + string.Join(", ", wires) + ", this is " + wire + ")" : "") + (odd > 0 ? ", " + odd + " hidden: not understood" : "") + ", after " + ms + " ms";
+        }
         /// <summary>others: how many more there are that need another version of the mod.</summary>
         public static List<One> Read(string s, int wire, out int others)
         {
@@ -175,7 +181,7 @@ namespace W2W
             {
                 var f = l.Trim().Split('|'); int laps, players, most, w; if (f.Length < 8 || f[0] != "race" || !GuestTunnel.Good(f[1]) || !new[] { "lobby", "countdown", "racing", "results" }.Contains(f[2]) || !int.TryParse(f[4], out laps) || !int.TryParse(f[5], out players) || !int.TryParse(f[6], out most) || !int.TryParse(f[7], out w)) continue;
                 if (players < 1 || most > 16 || players >= most || o.Any(x => x.Code == f[1])) continue; if (w != wire) { others++; continue; } if (o.Count >= 200) break;
-                string t; try { t = Uri.UnescapeDataString(f[3]); } catch (UriFormatException) { continue; } t = new string(t.Select(c => char.IsControl(c) || c == '|' ? ' ' : c).Take(60).ToArray()).Trim(); o.Add(new One { Code = f[1], Phase = f[2], Title = t, Laps = Math.Max(0, Math.Min(Lobby.MostLaps, laps)), Players = players, Most = most });
+                string t; try { t = Uri.UnescapeDataString(f[3]); } catch (UriFormatException) { continue; } t = new string(t.Select(c => char.IsControl(c) || c == '|' ? ' ' : c).Take(60).ToArray()).Trim(); var h = ""; if (f.Length > 8 && f[8] != "") try { h = Text.Name(Uri.UnescapeDataString(f[8])); } catch (UriFormatException) { } o.Add(new One { Code = f[1], Phase = f[2], Title = t, Host = h, Laps = Math.Max(0, Math.Min(Lobby.MostLaps, laps)), Players = players, Most = most });
             }
             return o;
         }
@@ -216,6 +222,8 @@ namespace W2W
         public HostTunnel(string url, string code, string key, string heir) { _url = url; _s = new Signal(url) { Code = code, Key = key, Heir = heir }; Log.Hide(code); _post = new Post(_s); }
         /// <summary>One line about the race for the service, "phase|stage|laps|players|most|open|wire|version", open 1: everybody may see it and join. Otherwise only the service's admin sees that there is a race. Null: nothing is said.</summary>
         public Func<string> Listed;
+        /// <summary>The host's name for the public list, or "": then it isn't sent at all.</summary>
+        public Func<string> Host;
         /// <summary>Asks for a code; that can take a few seconds. Then Start, with the port of the server that was made with this code.</summary>
         public HostTunnel(string url) { _url = url; var t = Clock.Ms; _s = new Signal(url); _s.Open(); _post = new Post(_s); Log.Say("the service gave a code for the internet, in " + (int)(Clock.Ms - t) + " ms"); }
         /// <summary>Another code. The old one is dead at once, the lines that stand stay. Throws, and changes nothing, when the service gives none.</summary>
@@ -248,7 +256,7 @@ namespace W2W
         string Here() { lock (_links) return "|" + string.Join(",", _links.Where(x => x.Value.Up && x.Key / 100000 == _room).Select(x => x.Key % 100000)) + "|" + _direct + "." + _relay + "." + _none; }
         void Tell()
         {
-            while (!_stop) { var f = Listed; if (f != null) try { var x = f(); if (x != null) x += Here(); if (x == null && _told != "") x = "off"; /* taken off the list again: said at once, until it is heard */ if (x != null && (Clock.Ms >= _tell || x != _told)) { _told = x; _tell = Clock.Ms + 25000; /* the service forgets who is silent for a minute */ /* before it is tried: one that fails must not come again at once */ _s.Status(x); if (x == "off") _told = ""; } } catch (Signal.Gone e) { Log.Few("the service didn't take how the race stands", ": " + e.Message); _told = null; Thread.Sleep(15000); } catch (Exception e) { Log.Few("the service could not be told how the race stands", ": " + Log.Why(e)); } Thread.Sleep(1000); }
+            while (!_stop) { var f = Listed; if (f != null) try { var x = f(); if (x != null) { x += Here(); var who = Host == null ? "" : Host(); if (who != "") x += "|" + Uri.EscapeDataString(who); } if (x == null && _told != "") x = "off"; /* taken off the list again: said at once, until it is heard */ if (x != null && (Clock.Ms >= _tell || x != _told)) { _told = x; _tell = Clock.Ms + 25000; /* the service forgets who is silent for a minute */ /* before it is tried: one that fails must not come again at once */ _s.Status(x); if (x == "off") _told = ""; } } catch (Signal.Gone e) { Log.Few("the service didn't take how the race stands", ": " + e.Message); _told = null; Thread.Sleep(15000); } catch (Exception e) { Log.Few("the service could not be told how the race stands", ": " + Log.Why(e)); } Thread.Sleep(1000); }
         }
         /// <summary>Is this the end of a line to another PC?</summary>
         public bool Has(EndPoint at) { var p = ((IPEndPoint)at).Port; lock (_links) return _links.Values.Any(x => x.Port == p); }

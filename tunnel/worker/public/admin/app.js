@@ -16,15 +16,15 @@ function ask(title, text, yes, note) {
   $("ask-t").textContent = title; $("ask-p").textContent = text; $("ask-y").textContent = yes; const n = $("ask-n"), i = n.querySelector("input"); n.hidden = !note; i.value = ""; const d = $("ask"); d.returnValue = "no"; d.showModal(); if (note) i.focus();
   return new Promise(done => d.addEventListener("close", () => done(d.returnValue === "yes" ? i.value : null), { once: true }));
 }
-function person(s, p, n, role) {
+function person(s, p, n, role, name) {
   const can = p && (p.pc || p.steam), b = button("Ban", async () => { const note = await ask("Ban this " + (n ? "guest" : "host") + "?", n ? "They are taken out of this race, and can't host or join online until you lift the ban." : "Their race is closed for everybody in it, and they can't host or join online until you lift the ban.", "Ban", true); if (note !== null) act("ban", { race: s.id, n, note }); }, true);
-  b.disabled = !can; b.setAttribute("aria-label", "Ban " + role + " of " + (s.stage || "this race")); return el("li", "", el("span", "role", role), idents(p), b);
+  b.disabled = !can; b.setAttribute("aria-label", "Ban " + role + " of " + (s.stage || "this race")); return el("li", "", el("span", "role", role), el("div", "who", name && el("span", "name", name), idents(p)), b);
 }
 function race(s) {
   const quiet = data.now - s.updated > data.away, name = s.stage || "No stage picked yet", h = el("h3", "", name, el("span", "tag" + (s.open ? " open" : ""), s.open ? "Public" : "Private"));
   const facts = [quiet ? "Host silent for " + ago(s.updated) : PHASE[s.phase] || s.phase, s.max ? s.players + " of " + s.max + " players" : null, s.laps > 0 ? s.laps + (s.laps === 1 ? " lap" : " laps") : null, s.started && s.phase === "racing" ? "racing for " + ago(s.started) : null, "open for " + ago(s.born), s.version ? "mod " + s.version + " (wire " + s.wire + ")" : "mod version unknown", s.ways ? s.ways[0] + " direct, " + s.ways[1] + " relayed" + (s.ways[2] ? ", " + s.ways[2] + " with no way through" : "") : null].filter(Boolean).join(", ");
   const close = button("Close race", async () => { if (await ask("Close this race?", name + ": the code stops working, and the host's mod ends the race for everybody in it. A changed mod could ignore that.", "Close race") !== null) act("close", { id: s.id }); });
-  const people = el("ul", "people", person(s, s.host, 0, "Host"), ...(s.guests || []).map(g => person(s, g, g.n, g.here ? "Guest" : "Joining or left"))); const r = el("article", "race", el("div", "top", el("div", "", h, el("p", "facts", facts)), close), people); r.dataset.id = s.id; return r;
+  const people = el("ul", "people", person(s, s.host, 0, "Host", s.name), ...(s.guests || []).map(g => person(s, g, g.n, g.here ? "Guest" : "Joining or left"))); const r = el("article", "race", el("div", "top", el("div", "", h, el("p", "facts", facts)), close), people); r.dataset.id = s.id; return r;
 }
 function draw() {
   const list = [...data.sessions].sort((a, b) => b.born - a.born); $("sessions").replaceChildren(...(list.length ? list.map(race) : [el("p", "none", "No race is open.")]));

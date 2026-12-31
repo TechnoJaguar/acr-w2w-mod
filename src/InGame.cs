@@ -10,7 +10,7 @@ using System.Text;
 using System.Threading;
 
 [assembly: System.Reflection.AssemblyTitle("ACR W2W")]
-[assembly: System.Reflection.AssemblyVersion("0.9.3.0")]
+[assembly: System.Reflection.AssemblyVersion("0.10.0.4")]
 
 namespace W2W
 {
@@ -82,9 +82,16 @@ namespace W2W
         }
     }
 
-    /// <summary>Is there a newer version? One small file in the mod's own repository says so. Nothing about the player or the PC is sent, nothing is downloaded or installed; without an answer nobody hears of it.</summary>
+    /// <summary>Is there a newer version? One small file in the mod's own repository says so. Nothing about the player or the PC is sent, nothing is downloaded or installed; without an answer nobody hears of it.
+    /// Its first line is the newest version, 0.10.0-rc.4 or 0.10.0; the release's tag is the same with a v in front. Its second line is "wire 10", which versions can race together (Wire.Version).</summary>
     public static class Update
     {
+        /// <summary>This version. version.txt says the same, and the two change together.</summary>
+        public const string Mine = "0.10.0-rc.4", Repo = "TechnoJaguar/acr-w2w-mod";
+        /// <summary>Where a version is downloaded. Made here, from a version that was read as numbers: nothing in the file can lead anywhere else.</summary>
+        public static string Page(string version) { return "https://github.com/" + Repo + "/releases/tag/v" + version; }
+        /// <summary>Shows a page in the player's own browser.</summary>
+        public static Func<string, bool> Open = url => { try { using (System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true })) return true; } catch (Exception e) { Log.Say("the browser didn't open: " + Log.Why(e)); return false; } };
         public static string Ask(string url)
         {
             try
@@ -94,11 +101,15 @@ namespace W2W
             }
             catch (Exception) { return ""; } // offline, no such file, anything
         }
-        /// <summary>1.2 or 1.2.3 as three numbers, or null for anything else.</summary>
-        static int[] Read(string s) { var p = (s ?? "").Trim().Split('.'); if (p.Length < 2 || p.Length > 4 || p.Any(x => x.Length < 1 || x.Length > 3 || x.Any(c => c < '0' || c > '9'))) return null; return p.Concat(new[] { "0", "0" }).Take(3).Select(int.Parse).ToArray(); }
+        static string Line(string s, int i) { var l = (s ?? "").Split('\n'); return i < l.Length ? l[i].Trim() : ""; }
+        /// <summary>1.2.3 or 1.2.3-rc.4 as four numbers, or null for anything else. The version itself is newer than all its RCs.</summary>
+        static int[] Read(string s) { var m = System.Text.RegularExpressions.Regex.Match(s, @"\A([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})(?:-rc\.([0-9]{1,3}))?\z"); if (!m.Success) return null; return new[] { 1, 2, 3, 4 }.Select(i => m.Groups[i].Success ? int.Parse(m.Groups[i].Value) : 1000).ToArray(); }
+        /// <summary>Can this version race with the newest one? Null: the file doesn't say.</summary>
+        public static bool? Together(string said) { var m = System.Text.RegularExpressions.Regex.Match(Line(said, 1), @"\Awire ([0-9]{1,3})\z"); return m.Success ? int.Parse(m.Groups[1].Value) == Wire.Version : (bool?)null; }
+        /// <summary>The newest version if it is newer than this one, otherwise "".</summary>
         public static string Newer(string said, string mine = null)
         {
-            var a = Read(said); var b = Read(mine ?? typeof(Update).Assembly.GetName().Version.ToString()); if (a == null || b == null) return ""; for (int i = 0; i < 3; i++) if (a[i] != b[i]) return a[i] > b[i] ? a[0] + "." + a[1] + (a[2] > 0 ? "." + a[2] : "") : ""; return "";
+            said = Line(said, 0); var a = Read(said); var b = Read(mine ?? Mine); if (a == null || b == null) return ""; for (int i = 0; i < 4; i++) if (a[i] != b[i]) return a[i] > b[i] ? said : ""; return "";
         }
     }
 
@@ -106,11 +117,11 @@ namespace W2W
     /// The files are only read, on a thread of its own, one level after the other. The level's name is only compared, it never becomes a path.</summary>
     public static class Levels
     {
-        public const int No = 0, Yes = 1, Unsure = 2; public static string Paks = ""; public static long MostAll = 1L << 30, MostPak = 32 << 20; static readonly Dictionary<string, int> _known = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase); static readonly object _lock = new object(), _one = new object();
+        public const int No = 0, Yes = 1, Unsure = 2; public static string Paks = ""; public static long MostAll = 1L << 30, MostPak = 32 << 20; static readonly Dictionary<string, int> _known = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase); static readonly Dictionary<string, double> _when = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase); static readonly object _lock = new object(), _one = new object();
         public static void Ask(string level)
         {
             if (string.IsNullOrEmpty(level) || level.Length > 80 || !level.All(c => c < 128 && (char.IsLetterOrDigit(c) || c == '_' || c == '-'))) return;
-            lock (_lock) { if (_known.ContainsKey(level) || _known.Count >= 40) return; _known[level] = -1; } Safe.Thread(() => { int r; var t = Clock.Ms; lock (_one) r = Search(Paks, level); lock (_lock) _known[level] = r; Log.Say("level " + level + ": " + (r == Yes ? "installed" : r == No ? "not installed" : "can't tell") + ", looked for " + (int)(Clock.Ms - t) + " ms"); }, ThreadPriority.BelowNormal); // up to a gigabyte is read: never ahead of the game
+            lock (_lock) { int k; double at; if (_known.TryGetValue(level, out k) ? k != No || _when.TryGetValue(level, out at) && Clock.Ms - at < 20000 : _known.Count >= 40) return; if (k != No || !_known.ContainsKey(level)) _known[level] = -1; _when[level] = Clock.Ms; /* what isn't there may be installed meanwhile */ } Safe.Thread(() => { int r; var t = Clock.Ms; lock (_one) r = Search(Paks, level); lock (_lock) _known[level] = r; Log.Say("level " + level + ": " + (r == Yes ? "installed" : r == No ? "not installed" : "can't tell") + ", looked for " + (int)(Clock.Ms - t) + " ms"); }, ThreadPriority.BelowNormal); // up to a gigabyte is read: never ahead of the game
         }
         public static List<KeyValuePair<string, int>> Known() { lock (_lock) return _known.Where(x => x.Value >= 0).ToList(); }
         public static int Search(string dir, string level)
@@ -184,16 +195,22 @@ namespace W2W
     public static class InGame
     {
         public static string Service = "https://acrw2w.simmsp.com"; /* introduces the players to each other, see Tunnel.cs. "": only by address, as before */
-        static string _dir; static Bridge _b; static volatile Session _s; static HostTunnel _ht; static GuestTunnel _gt; static string _net = ""; static int _list; /* 1: public, everybody finds it in the server browser and can join. 0: only who has the code */ static bool _round; /* does the host's stage go round */ static string _races = ""; static volatile bool _finding; static int _finds; static double _found_at = -1e9; static int _looks; static List<string> _here = new List<string>(); static string _said = "", _last = "", _invite = "", _found = "", _at = ""; static int _bots; static bool _public; static bool _connecting, _started; static double _away = -1; public static double Away = 60000; /* the host is in the game, but not with us: since when, and how long the race waits */ static readonly Pad _pad = new Pad(); static volatile string _new = ""; public static string News = "https://raw.githubusercontent.com/KnedlOF/ACR_W2W_muliplayer/main/version.txt"; /* "": don't ask */
+        static string _dir; static Bridge _b; static volatile Session _s; static HostTunnel _ht; static GuestTunnel _gt; static string _net = ""; static int _list; /* 1: public, everybody finds it in the server browser and can join. 0: only who has the code */ static bool _round; /* does the host's stage go round */ static string _races = ""; static volatile bool _finding; static int _finds; static double _found_at = -1e9; static int _looks; static List<string> _here = new List<string>(); static string _said = "", _last = "", _invite = "", _found = "", _at = ""; static int _bots; static bool _public; static bool _connecting, _started; static double _away = -1; public static double Away = 60000; /* the host is in the game, but not with us: since when, and how long the race waits */ static readonly Pad _pad = new Pad(); static bool _named; /* and with this player's name: only who chose PUBLIC here, not who took a public race over */ static volatile string _new = ""; static bool? _fits; static volatile int _news; /* 1: asking for the newest version, 2: heard */ public static string News = "https://raw.githubusercontent.com/" + Update.Repo + "/main/version.txt"; /* "": don't ask */
         public static void Start(string net)
         {
-            if (_started) return; _started = true; Log.Open(Path.GetFullPath(Path.Combine(net, "..", "w2w.log"))); try { Begin(net); } catch (Exception e) { Log.Say("the mod could not start: " + Log.Why(e)); _started = false; throw; } // a folder that can't be written, a file that is held: without this nobody ever knew why the page stayed empty
+            if (_started) return; _started = true; Logs(net); try { Begin(net); } catch (Exception e) { Log.Say("the mod could not start: " + Log.Why(e)); _started = false; throw; } // a folder that can't be written, a file that is held: without this nobody ever knew why the page stayed empty
+        }
+        /// <summary>w2w.log in the mod's folder. Where that can't be written it goes into the link folder, and main.lua says so in the mod loader's log.</summary>
+        static void Logs(string net)
+        {
+            if (Log.Open(Path.GetFullPath(Path.Combine(net, "..", "w2w.log")))) return; var link = Path.GetFullPath(Path.Combine(net, "..", "link"));
+            try { Directory.CreateDirectory(link); } catch (Exception) { } if (Log.Open(Path.Combine(link, "w2w.log"))) Log.Say("the mod's folder can't be written, so this log is in the link folder");
         }
         static void Begin(string net)
         {
             _net = net; _dir = Path.GetFullPath(Path.Combine(net, "..", "link")); Levels.Paks = Path.GetFullPath(Path.Combine(net, "..\\..\\..\\..\\..\\..", "Content", "Paks")); /* from acr\Binaries\Win64\ue4ss\Mods\ACR W2W\net */ Directory.CreateDirectory(_dir); foreach (var f in new[] { "cmd.txt", "cmd.tmp", "ui.txt" }) File.Delete(Path.Combine(_dir, f));
-            var v = typeof(InGame).Assembly.GetName().Version; Log.Say("ACR W2W " + v.Major + "." + v.Minor + "." + v.Build + ", Windows " + Environment.OSVersion.Version.Major + "." + Environment.OSVersion.Version.Minor + " build " + Environment.OSVersion.Version.Build + ", .NET " + Environment.Version.Major + "." + Environment.Version.Minor + ", " + Environment.ProcessorCount + " processors, the service is " + (Service == "" ? "off" : "on"));
-            _b = new Bridge(_dir); _pad.Start(_dir); if (News != "") Safe.Thread(() => { _new = Update.Newer(Update.Ask(News)); if (_new != "") Log.Say("a newer version is out: " + _new); }, ThreadPriority.BelowNormal); AppDomain.CurrentDomain.ProcessExit += (o, e) => { var s = _s; var h = _ht; if (s != null) { var sv = s.Server; if (sv != null && h != null && !h.Shut && sv.Heirs() > 0) sv.Handing = h.Handing = true; s.Client.Goodbye(); if (sv != null) sv.Goodbye(); } var g = _gt; if (g != null) g.Dispose(); if (h != null) h.Dispose(); try { File.Delete(Path.Combine(_dir, "ui.txt")); } catch (Exception) { } /* the code and this PC's addresses stand in it */ Log.Say("the game closes"); }; Safe.Thread(Run);
+            Log.Say("ACR W2W " + Update.Mine + ", Windows " + Environment.OSVersion.Version.Major + "." + Environment.OSVersion.Version.Minor + " build " + Environment.OSVersion.Version.Build + ", .NET " + Environment.Version.Major + "." + Environment.Version.Minor + ", " + Environment.ProcessorCount + " processors, the service is " + (Service == "" ? "off" : "on"));
+            _b = new Bridge(_dir); _pad.Start(_dir); AppDomain.CurrentDomain.ProcessExit += (o, e) => { var s = _s; var h = _ht; if (s != null) { var sv = s.Server; if (sv != null && h != null && !h.Shut && sv.Heirs() > 0) sv.Handing = h.Handing = true; s.Client.Goodbye(); if (sv != null) sv.Goodbye(); } var g = _gt; if (g != null) g.Dispose(); if (h != null) h.Dispose(); try { File.Delete(Path.Combine(_dir, "ui.txt")); } catch (Exception) { } /* the code and this PC's addresses stand in it */ Log.Say("the game closes"); }; Safe.Thread(Run);
         }
         public static void Stop() { End(); _pad.Stop(); _b.Dispose(); _started = false; }
         static void Run()
@@ -254,7 +271,7 @@ namespace W2W
                 {
                     Heir.Got got; int r = Heir.Take(Service, code, c, Room(code), out got); if (r == 403 || r == 404) _try = Clock.Ms + 20000; /* somebody else has it: the line finds that one by itself */ if (r != 0) return;
                     if (_s != s) { got.Server.Handing = got.Tunnel.Handing = true; got.Server.Dispose(); got.Tunnel.Dispose(); return; } // left meanwhile: on to the next one
-                    got.Tunnel.Listed = Listed; _list = got.Listed; got.Tunnel.Out = p => got.Server.KickFrom(p); _ht = got.Tunnel; s.Server = got.Server; _gt = null; _tries = 0; var here = new List<string>(); try { here = Invitation.Addresses(); } catch (Exception) { }
+                    got.Tunnel.Listed = Listed; got.Tunnel.Host = Named; _named = false; _list = got.Listed; got.Tunnel.Out = p => got.Server.KickFrom(p); _ht = got.Tunnel; s.Server = got.Server; _gt = null; _tries = 0; var here = new List<string>(); try { here = Invitation.Addresses(); } catch (Exception) { }
                     _at = string.Join(",", here.Take(4)) + (got.Server.Port == Wire.Port ? "" : ":" + got.Server.Port); _here = here; _invite = Invitation.Make(code, got.Server.Port, here); _said = "The host is gone. You are the host of this race now"; g.Dispose();
                 } catch (Exception e) { Log.Say("taking the race over failed: " + Log.Why(e)); } finally { _moving = false; } });
             }
@@ -273,7 +290,7 @@ namespace W2W
         static Func<Server> Room(string code) { return () => { for (int port = Wire.Port; port < Wire.Port + 10; port++) try { return new Server(port, code); } catch (SocketException) { } return null; }; } // the race first: its last word still has to get through
         static void Do(string[] a)
         {
-            Func<int, string> at = i => a.Length > i ? a[i] : ""; int n; int.TryParse(at(1), out n); var v = _s == null ? null : _s.Server; if (a[0] != "note" && a[0] != "stage" && a[0] != "go" && a[0] != "pad" && a[0] != "thin" && a[0] != "have" && a[0] != "level" && a[0] != "away" && a[0] != "peek" && a[0] != "find" && a[0] != "found") { _said = ""; if (a[0] != "look" && a[0] != "find") Log.Say("order: " + Order(a[0]) + (a[0] == "list" || a[0] == "kick" || a[0] == "code" || a[0] == "auto" || a[0] == "bots" || a[0] == "laps" || a[0] == "gap" || a[0] == "order" ? " " + n : "")); }
+            Func<int, string> at = i => a.Length > i ? a[i] : ""; int n; int.TryParse(at(1), out n); var v = _s == null ? null : _s.Server; if (a[0] != "note" && a[0] != "stage" && a[0] != "go" && a[0] != "pad" && a[0] != "thin" && a[0] != "have" && a[0] != "level" && a[0] != "away" && a[0] != "peek" && a[0] != "find" && a[0] != "found" && a[0] != "news") { _said = ""; if (a[0] != "look" && a[0] != "find") Log.Say("order: " + Order(a[0]) + (a[0] == "list" || a[0] == "kick" || a[0] == "code" || a[0] == "auto" || a[0] == "bots" || a[0] == "laps" || a[0] == "gap" || a[0] == "order" ? " " + n : "")); }
             switch (a[0])
             {
                 case "host": if (_s == null) Host(at(1)); break;
@@ -287,7 +304,7 @@ namespace W2W
                 case "up": if (v != null) v.Up(n); break;
                 case "place": { int to; if (v != null && int.TryParse(at(2), out to)) v.Place(n, to); } break;
                 case "stage": if (v != null) { int m; int.TryParse(at(4), out m); v.Pick(at(1), at(2), at(3), m); _round = at(5) == "1"; } break;
-                case "have": if (_s != null) _s.Client.Have(n, at(2)); break; // is the host's stage in this game
+                case "have": if (_s != null) _s.Client.Have(n == 5 ? Player.Lacks : n, at(2), n == 5); break; // is the host's stage in this game
                 case "level": Levels.Ask(at(1)); break; // is this level installed? The answer comes in ui.txt
                 case "go": if (v != null) v.Go(at(1) != "0"); break; // the host is on the way to the stage
                 case "thin": if (v != null) v.Thin = n == 1; break;
@@ -296,19 +313,28 @@ namespace W2W
                 case "press": { int ms; if (!int.TryParse(at(2), out ms)) ms = 120; _pad.Press(at(1), ms); } break; // as if a button on a controller was pressed, for trying it out without one
                 case "copy": if (v != null) { _said = Clip(_public && v.Public.Contains(".") ? _invite.Replace("ACR W2W " + v.Code + " ", "ACR W2W " + v.Code + " " + v.Public + ",") : _invite) == "1" ? "The invitation is copied. Paste it into a message to the others" : "The invitation could not be copied: another program holds the clipboard. Try again"; } break;
                 case "kick": if (v != null) { if (v.Kick(n)) _said = "The player was removed and can't come back to this race"; } break; // from the pause menu, the host only: see kick.lua
-                case "list": _list = _ht != null && n == 1 ? 1 : 0; break; // in the server browser, only if the host wants it
+                case "list": _list = _ht != null && n == 1 ? 1 : 0; _named = _list == 1; break; // in the server browser, only if the host wants it
                 case "find": Find(); break; // the server browser is open
                 case "found": _races = ""; break; // and closed again
+                case "news": Newest(); break; // the page is open
+                case "get": if (_new != "") _said = Update.Open(Update.Page(_new)) ? "The download page of version " + _new + " is open in your browser" : "Your browser didn't open. The download is at " + Update.Page(_new); break;
                 case "auto": if (v != null) v.Auto = n == 1; break;
                 case "gap": if (v != null) v.Gap = Math.Max(0, Math.Min(120, n)); break;
                 case "bots": if (v != null) { for (int i = 0; i < 100 && !_s.Client.Connected; i++) Thread.Sleep(10); /* the host has the first seat */ _bots = Math.Max(0, Math.Min(Wire.Most - 1, n)); _s.SetBots(_bots, at(2) == "bad" || at(2) == "echo" || at(2) == "echobad" ? at(2) : ""); } break;
                 case "start": if (v != null) { var w = v.Waiting(); if (w != "") _said = w; else v.Start(); } break;
             }
         }
-        /// <summary>How the race stands, for the service: see HostTunnel.Listed. No names.</summary>
+        /// <summary>How the race stands, for the service: see HostTunnel.Listed.</summary>
         static string Listed()
         {
-            var s = _s; if (s == null) return null; var l = s.Client.Now(); var v = typeof(InGame).Assembly.GetName().Version; return (l.Phase == Phase.Lobby ? "lobby" : l.Phase == Phase.Countdown ? "countdown" : l.Phase == Phase.Racing ? "racing" : "results") + "|" + Uri.EscapeDataString(l.Title != "" ? l.Title : l.Stage) + "|" + (_round ? l.Laps : 0) + "|" + l.Players.Count + "|" + Wire.Most + "|" + (_list == 1 && _away < 0 ? 1 : 0) + "|" + Wire.Version + "|" + v.Major + "." + v.Minor + "." + v.Build;
+            var s = _s; if (s == null) return null; var l = s.Client.Now(); return (l.Phase == Phase.Lobby ? "lobby" : l.Phase == Phase.Countdown ? "countdown" : l.Phase == Phase.Racing ? "racing" : "results") + "|" + Uri.EscapeDataString(l.Title != "" ? l.Title : l.Stage) + "|" + (_round ? l.Laps : 0) + "|" + l.Players.Count + "|" + Wire.Most + "|" + (_list == 1 && _away < 0 ? 1 : 0) + "|" + Wire.Version + "|" + Update.Mine;
+        }
+        /// <summary>The host's name for the server browser, or "": only while the race is public, and only if this player made it so.</summary>
+        static string Named() { var s = _s; if (s == null || _list != 1 || !_named || _away >= 0) return ""; var p = s.Client.Now().Players.FirstOrDefault(x => x.Id == s.Client.Id); return p == null ? "" : p.Name; }
+        /// <summary>Asks once whether there is a newer version. Without an answer it asks again when the page is opened the next time.</summary>
+        static void Newest()
+        {
+            if (News == "" || _news != 0) return; _news = 1; Safe.Thread(() => { var a = ""; try { a = Update.Ask(News); _fits = Update.Together(a); _new = Update.Newer(a); if (_new != "") Log.Say("a newer version is out: " + _new); } finally { _news = a == "" ? 0 : 2; } }, ThreadPriority.BelowNormal);
         }
         /// <summary>Asks for the list of public races, on a thread of its own and at most every 3 s. Nothing asks while the server browser is closed.</summary>
         static void Find()
@@ -316,8 +342,8 @@ namespace W2W
             if (_finding || _s != null) return; if (Service == "") { _races = "finds|" + ++_finds + "|0|There is no server browser without the online service\n"; return; } _finding = true; var early = (int)Math.Max(0, 3000 - (Clock.Ms - _found_at));
             Safe.Thread(() => { try
             {
-                Thread.Sleep(early); _found_at = Clock.Ms; int others; var l = Races.Read(Signal.List(Service), Wire.Version, out others); var t = new StringBuilder("finds|" + ++_finds + "|" + others + "|\n"); foreach (var x in l) t.Append("race|" + x.Code + "|" + x.Phase + "|" + x.Players + "|" + x.Most + "|" + x.Laps + "|" + One(x.Title) + "\n"); _races = t.ToString();
-            } catch (Exception e) { Log.Few("the list of races didn't come", ": " + Log.Why(e)); _races = "finds|" + ++_finds + "|0|The list can't be reached (" + One(e.Message) + ")\n"; } finally { _finding = false; } }, ThreadPriority.BelowNormal);
+                Thread.Sleep(early); _found_at = Clock.Ms; int others; var all = Signal.List(Service); var l = Races.Read(all, Wire.Version, out others); Log.Say(Races.Story(all, l.Count, others, Wire.Version, (int)(Clock.Ms - _found_at))); var t = new StringBuilder("finds|" + ++_finds + "|" + others + "|\n"); foreach (var x in l) t.Append("race|" + x.Code + "|" + x.Phase + "|" + x.Players + "|" + x.Most + "|" + x.Laps + "|" + One(x.Host) + "|" + One(x.Title) + "\n"); _races = t.ToString();
+            } catch (Exception e) { Log.Say("server browser: the list didn't come: " + Log.Why(e)); _races = "finds|" + ++_finds + "|0|The list can't be reached (" + One(e.Message) + ")\n"; } finally { _finding = false; } }, ThreadPriority.BelowNormal);
         }
         /// <summary>A code that works from everywhere, or null: then the race is still there for those who can reach this PC's address.</summary>
         static HostTunnel Reach()
@@ -332,7 +358,7 @@ namespace W2W
                 Server v; try { v = new Server(port, _ht != null ? _ht.Code : Wire.Code()); } catch (SocketException e) { Log.Say("port " + port + " can't be used: " + e.SocketErrorCode); continue; }
                 try // from here on nothing is tried again on another port: a server that was left behind kept its port and its thread
                 {
-                    if (_ht != null) { v.Tunneled = true; v.Heir = _ht.Heir; v.Outside = _ht.Has; _ht.Listed = Listed; _ht.Out = p => v.KickFrom(p); _ht.Start(v.Port); } _at = string.Join(",", here.Take(4)) + (v.Port == Wire.Port ? "" : ":" + v.Port); _here = here; _invite = Invitation.Make(v.Code, v.Port, here); _s = new Session(_b, v, new Client(new IPEndPoint(IPAddress.Loopback, v.Port), v.Code, Text.Name(name))); Log.Say("hosting: " + (v.Port == Wire.Port ? "the usual port" : "port " + v.Port) + ", " + (_ht != null ? "with" : "without") + " a code for the internet, " + here.Count + " address(es) on this PC"); return;
+                    if (_ht != null) { v.Tunneled = true; v.Heir = _ht.Heir; v.Outside = _ht.Has; _ht.Listed = Listed; _ht.Host = Named; _ht.Out = p => v.KickFrom(p); _ht.Start(v.Port); } _at = string.Join(",", here.Take(4)) + (v.Port == Wire.Port ? "" : ":" + v.Port); _here = here; _invite = Invitation.Make(v.Code, v.Port, here); _s = new Session(_b, v, new Client(new IPEndPoint(IPAddress.Loopback, v.Port), v.Code, Text.Name(name))); Log.Say("hosting: " + (v.Port == Wire.Port ? "the usual port" : "port " + v.Port) + ", " + (_ht != null ? "with" : "without") + " a code for the internet, " + here.Count + " address(es) on this PC"); return;
                 }
                 catch (Exception e) { Log.Say("hosting failed: " + Log.Why(e)); v.Dispose(); if (_ht != null) { _ht.Dispose(); _ht = null; } _said = "The race could not be opened (" + e.Message + ")"; return; }
             }
@@ -390,11 +416,11 @@ namespace W2W
         static string One(string s) { return s.Replace("|", " ").Replace("\r", "").Replace("\n", " "); }
         static void Show()
         {
-            var t = new StringBuilder(); var s = _s; t.Append("state|" + (_connecting ? "connecting" : s == null ? "off" : s.Server != null ? "host" : "guest") + "\nsaid|" + One(_said) + "\n" + (_found == "" ? "" : "found|" + _found + "\n") + "look|" + _looks + "\n" + (_new == "" ? "" : "new|" + _new + "\n"));
+            var t = new StringBuilder(); var s = _s; t.Append("state|" + (_connecting ? "connecting" : s == null ? "off" : s.Server != null ? "host" : "guest") + "\nsaid|" + One(_said) + "\n" + (_found == "" ? "" : "found|" + _found + "\n") + "look|" + _looks + "\nmine|" + Update.Mine + "\n" + (_new == "" ? "" : "new|" + _new + "|" + (_fits == null ? "" : _fits.Value ? "1" : "0") + "\n"));
             if (s != null)
             {
                 var l = s.Client.Now(); var v = s.Server; t.Append("note|" + One(l.Phase == Phase.Lobby || s.Client.Lost ? s.Note() : l.Phase == Phase.Results ? "Finished" : "A race is on") + "\n"); if (v != null) t.Append("code|" + v.Code + "\nat|" + _at + "\nauto|" + (v.Auto ? 1 : 0) + "\ngap|" + (int)v.Gap + "\norder|" + v.Order + "\npub|" + (_public ? v.Public : "") + "\nport|" + v.Port + "\nbots|" + _bots + "\n" + (_ht != null && _ht.Error == "" ? "easy|1\nlist|" + _list + "\n" : "")); var h = _ht; if (h != null && h.Error != "" && _said == "") _said = h.Error;
-                foreach (var p in l.Players.OrderBy(p => p.Slot)) t.Append("p|" + One(p.Name) + "|" + (int)(Math.Round(p.Ping / 5) * 5) + "|" + (p.OnStage ? One(p.Stage) : "") + "|" + (p.Id == s.Client.Id ? 1 : 0) + "|" + p.Id + "|" + p.Has + "\n"); if (l.Stage != "") t.Append("stage|" + l.Stage + "\ntitle|" + One(l.Title) + "\nmetres|" + l.Metres + "\n"); if (l.Weather != "") t.Append("weather|" + l.Weather + "\n"); if (l.Seq != 0) t.Append("ready|" + (l.Ready ? 1 : 0) + "\nthin|" + (l.Thin ? 1 : 0) + "\nlaps|" + l.Laps + "\n");
+                foreach (var p in l.Players.OrderBy(p => p.Slot)) t.Append("p|" + One(p.Name) + "|" + (int)(Math.Round(p.Ping / 5) * 5) + "|" + (p.OnStage ? One(p.Stage) : "") + "|" + (p.Id == s.Client.Id ? 1 : 0) + "|" + p.Id + "|" + (p.Near ? 5 : p.Has) + "\n"); if (l.Stage != "") t.Append("stage|" + l.Stage + "\ntitle|" + One(l.Title) + "\nmetres|" + l.Metres + "\n"); if (l.Weather != "") t.Append("weather|" + l.Weather + "\n"); if (l.Seq != 0) t.Append("ready|" + (l.Ready ? 1 : 0) + "\nthin|" + (l.Thin ? 1 : 0) + "\nlaps|" + l.Laps + "\n");
             }
             else t.Append(_races);
             if (_said != _logged) { _logged = _said; if (_said != "") Log.Say("the page says: " + _said); }

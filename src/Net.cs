@@ -26,15 +26,15 @@ namespace W2W
         static readonly System.Text.RegularExpressions.Regex Path_ = new System.Text.RegularExpressions.Regex(@"(?:file:/+)?(?:\b[A-Za-z]:[\\/]|\\\\)(?:[^'""<>|\r\n]|'(?=\w))*"), Ice = new System.Text.RegularExpressions.Regex(@"ice\|[^\r\n]*"), Room = new System.Text.RegularExpressions.Regex(@"rooms/[A-Za-z0-9]{5,8}"), Key = new System.Text.RegularExpressions.Regex(@"\b[0-9a-fA-F]{24,}\b"),
             V4 = new System.Text.RegularExpressions.Regex(@"\b\d{1,3}(?:\.\d{1,3}){3}\b"), V6 = new System.Text.RegularExpressions.Regex(@"(?<![0-9A-Za-z])(?:(?:[0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|(?:[0-9a-fA-F]{1,4}(?::[0-9a-fA-F]{1,4})*)?::(?:[0-9a-fA-F]{1,4}(?::[0-9a-fA-F]{1,4})*)?)"); // all eight parts, or with the gap of two colons: a time of day is neither
         /// <summary>file: where it is written. What an earlier evening left there is kept once, as .old, when it has grown.</summary>
-        public static void Open(string file)
+        public static bool Open(string file)
         {
             lock (L) try
                 {
-                    if (_w != null) return; try { if (File.Exists(file) && new FileInfo(file).Length > Old) { var old = Path.ChangeExtension(file, ".old.log"); File.Delete(old); File.Move(file, old); } } catch (Exception) { } // open in another program: it goes on in the same file
+                    if (_w != null) return true; try { if (File.Exists(file) && new FileInfo(file).Length > Old) { var old = Path.ChangeExtension(file, ".old.log"); File.Delete(old); File.Move(file, old); } } catch (Exception) { } // open in another program: it goes on in the same file
                     var f = new FileStream(file, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete); _size = f.Length; _w = new StreamWriter(f, new UTF8Encoding(false)) { AutoFlush = true }; _full = false;
-                    _w.WriteLine(); _w.WriteLine("---- " + DateTime.Now.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) + " ----");
+                    _w.WriteLine(); _w.WriteLine("---- " + DateTime.Now.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) + " ----"); return true;
                 }
-                catch (Exception) { _w = null; } // no log, then: the race goes on without one
+                catch (Exception) { _w = null; return false; } // no log, then: the race goes on without one
         }
         /// <summary>A code of a race: from now on it can't get into the file, whoever writes it there.</summary>
         public static void Hide(string secret) { if (string.IsNullOrEmpty(secret) || secret.Length < 4) return; secret = secret.ToUpperInvariant(); /* as the codes are written; in small letters one of five could be a word of the log itself */ lock (L) { if (_hide.Contains(secret)) return; _hide.Add(secret); if (_hide.Count > 32) _hide.RemoveAt(0); } }
@@ -115,7 +115,7 @@ namespace W2W
     {
         public byte Id, Slot; public string Name = "", Car = "", Stage = ""; public bool OnStage, Bot; public float Ping; public double Finish = -1; /* ms */ public float[] Splits = NoSplits(); // seconds from this car's GO to the end of each sector, -1: not there yet
         public byte[] Damage = new byte[Hurt]; /* only the game knows what it means; all zero: whole */ public bool Home; // drove on to the marshal after the finish and stopped there
-        public byte Has; /* the stage the host has picked: 0 not known, 1 has it, 2 doesn't have it, 3 has another version of it, 4 may not have it: only its name is there, or it could not be loaded */ public const byte HasIt = 1, Lacks = 2, Other = 3, Doubt = 4; public bool Out { get { return (Has == Lacks || Has == Doubt) && !OnStage; } } // can't take part
+        public byte Has; /* the stage the host has picked: 0 not known, 1 has it, 2 doesn't have it, 3 has another version of it, 4 may not have it: only its name is there, or it could not be loaded */ public const byte HasIt = 1, Lacks = 2, Other = 3, Doubt = 4; public bool Near; /* lacks it, but its files are on that PC: the game has to be started again to know it. Older versions don't read this and only show that it's missing */ public bool Out { get { return (Has == Lacks || Has == Doubt) && !OnStage; } } // can't take part
         public const int Hurt = 32; public static byte[] ReadDamage(BinaryReader r) { var b = r.ReadBytes(Hurt); if (b.Length < Hurt) throw new EndOfStreamException(); return b; }
         public const int Sectors = 6; public static float[] NoSplits() { return Enumerable.Repeat(-1f, Sectors).ToArray(); }
         public static float[] ReadSplits(BinaryReader r) { var s = new float[Sectors]; for (int i = 0; i < Sectors; i++) { var f = r.ReadSingle(); s[i] = f > 0 && f < 1e5f ? f : -1; } return s; }
@@ -124,7 +124,7 @@ namespace W2W
         public void Write(BinaryWriter w, List<Player> before)
         {
             int marks = 0; for (int i = 0; i < Sectors; i++) if (Splits[i] > 0) marks |= 1 << i; bool hurt = Damage.Any(b => b != 0);
-            w.Write(Id); w.Write(Slot); w.Write(Name); w.Write((byte)((OnStage ? 1 : 0) | (Bot ? 2 : 0) | (Home ? 4 : 0) | (Finish > 0 ? 8 : 0) | (hurt ? 16 : 0))); w.Write(Has); w.Write((ushort)Math.Max(0, Math.Min(9999, Ping))); Same(w, Car, before.Select(p => p.Car)); Same(w, Stage, before.Select(p => p.Stage));
+            w.Write(Id); w.Write(Slot); w.Write(Name); w.Write((byte)((OnStage ? 1 : 0) | (Bot ? 2 : 0) | (Home ? 4 : 0) | (Finish > 0 ? 8 : 0) | (hurt ? 16 : 0) | (Near && Has == Lacks ? 32 : 0))); w.Write(Has); w.Write((ushort)Math.Max(0, Math.Min(9999, Ping))); Same(w, Car, before.Select(p => p.Car)); Same(w, Stage, before.Select(p => p.Stage));
             if (Finish > 0) w.Write(Finish); w.Write((byte)marks); for (int i = 0; i < Sectors; i++) if (Splits[i] > 0) w.Write(Splits[i]); if (hurt) w.Write(Damage);
         }
         const byte Told = 255; /* the name itself follows; below it: the same as that player's, earlier in the list */
@@ -132,7 +132,7 @@ namespace W2W
         static string Same(BinaryReader r, List<Player> before, Func<Player, string> of) { int i = r.ReadByte(); if (i == Told) return Text.Id(Wire.Str(r)); if (i >= before.Count) throw new InvalidDataException(); return of(before[i]); }
         public static Player Read(BinaryReader r, List<Player> before)
         {
-            var p = new Player(); p.Id = r.ReadByte(); p.Slot = r.ReadByte(); p.Name = Text.Name(Wire.Str(r)); int f = r.ReadByte(); p.OnStage = (f & 1) != 0; p.Bot = (f & 2) != 0; p.Home = (f & 4) != 0; p.Has = r.ReadByte(); if (p.Has > Doubt) p.Has = 0; p.Ping = r.ReadUInt16(); p.Car = Same(r, before, x => x.Car); p.Stage = Same(r, before, x => x.Stage);
+            var p = new Player(); p.Id = r.ReadByte(); p.Slot = r.ReadByte(); p.Name = Text.Name(Wire.Str(r)); int f = r.ReadByte(); p.OnStage = (f & 1) != 0; p.Bot = (f & 2) != 0; p.Home = (f & 4) != 0; p.Has = r.ReadByte(); if (p.Has > Doubt) p.Has = 0; p.Near = p.Has == Lacks && (f & 32) != 0; p.Ping = r.ReadUInt16(); p.Car = Same(r, before, x => x.Car); p.Stage = Same(r, before, x => x.Stage);
             if ((f & 8) != 0) p.Finish = r.ReadDouble(); int marks = r.ReadByte(); for (int i = 0; i < Sectors; i++) if ((marks & 1 << i) != 0) { var t = r.ReadSingle(); p.Splits[i] = t > 0 && t < 1e5f ? t : -1; } if ((f & 16) != 0) p.Damage = ReadDamage(r);
             if (p.Slot >= Wire.Most) p.Slot = Wire.Most - 1; if (!(p.Ping >= 0 && p.Ping < 10000)) p.Ping = 0; if (!(p.Finish > 0 && p.Finish < 1e8)) p.Finish = -1; return p; // the host's numbers go into the game too: a grid place 2 km back or a time that is no number must not
         }
@@ -238,7 +238,7 @@ namespace W2W
     /// <summary>The host. Passes every car on to the others at once and runs the race.</summary>
     public class Server : IDisposable
     {
-        class Seat { public readonly Real Real = new Real(); public uint From; public int Got; public double Last = -1, Long; /* for the log: news since it was last asked, from which number on, and the longest wait between two */ public Player P; public EndPoint At; public string Asked; public ulong Token, Nonce, Who; public uint Seq, InfoSeq; public double Second; public int Packets; /* how many in this second */ public double Seen, Pinged = -1, In = -1, Off, OffSince = -1, Moved; public float Far; /* how far along the road it last was, and when it last got 50 m on from there */ public bool Spoke, Able; /* its build can take the race over */ public byte[] Ticket, Proof; /* see Wire.Ticket */ public byte Has; public ushort Of; /* what it said about having which stage */ }
+        class Seat { public readonly Real Real = new Real(); public uint From; public int Got; public double Last = -1, Long; /* for the log: news since it was last asked, from which number on, and the longest wait between two */ public Player P; public EndPoint At; public string Asked; public ulong Token, Nonce, Who; public uint Seq, InfoSeq; public double Second; public int Packets; /* how many in this second */ public double Seen, Pinged = -1, In = -1, Off, OffSince = -1, Moved; public float Far; /* how far along the road it last was, and when it last got 50 m on from there */ public bool Spoke, Able; /* its build can take the race over */ public byte[] Ticket, Proof; /* see Wire.Ticket */ public byte Has; public bool Near; public ushort Of; /* what it said about having which stage */ }
         public const double Silent = 8000, Kept = 30000; // ms without a word: from then on nobody waits for this player; and from then on the seat is free. A game that loads or a line that breaks comes back to its own seat
         public double Patience = 120000; /* so long after the last car is in the results come, wherever the cars are */ uint _states;
         public double Still = 60000; /* a car that hasn't got on for so long is no longer waited for, once somebody is in: it lies in a ditch, or its driver has gone for tea. Its time still counts if it comes in later */
@@ -386,8 +386,8 @@ namespace W2W
                     }
                 case Wire.Kind.Info:
                     {
-                        var seq = r.ReadUInt32(); var car = Text.Id(Wire.Str(r)); var stage = Text.Id(Wire.Str(r)); var on = r.ReadBoolean(); var race = r.ReadUInt32(); var fin = r.ReadDouble(); var splits = Player.ReadSplits(r); var hurt = Player.ReadDamage(r); var home = r.ReadBoolean(); var has = r.ReadByte(); var of = r.ReadUInt16(); var who = r.BaseStream.Length - r.BaseStream.Position >= 8 ? r.ReadUInt64() : 0; if (who != 0 && !me.P.Bot && me.P.Id != HostId) { me.Who = who; if (_out.Contains(Mark(who))) { Kick(me.P.Id); return; } /* removed under an earlier code of this race */ }
-                        if (me.InfoSeq != 0 && (int)(seq - me.InfoSeq) <= 0) return; me.InfoSeq = seq; me.P.Car = car; me.P.Stage = stage; me.P.OnStage = on; me.P.Damage = hurt; me.Has = has <= Player.Doubt ? has : (byte)0; me.Of = of; Judge();
+                        var seq = r.ReadUInt32(); var car = Text.Id(Wire.Str(r)); var stage = Text.Id(Wire.Str(r)); var on = r.ReadBoolean(); var race = r.ReadUInt32(); var fin = r.ReadDouble(); var splits = Player.ReadSplits(r); var hurt = Player.ReadDamage(r); var home = r.ReadBoolean(); var has = r.ReadByte(); var of = r.ReadUInt16(); var who = r.BaseStream.Length - r.BaseStream.Position >= 8 ? r.ReadUInt64() : 0; var near = r.BaseStream.Position < r.BaseStream.Length && r.ReadByte() == 1; if (who != 0 && !me.P.Bot && me.P.Id != HostId) { me.Who = who; if (_out.Contains(Mark(who))) { Kick(me.P.Id); return; } /* removed under an earlier code of this race */ }
+                        if (me.InfoSeq != 0 && (int)(seq - me.InfoSeq) <= 0) return; me.InfoSeq = seq; me.P.Car = car; me.P.Stage = stage; me.P.OnStage = on; me.P.Damage = hurt; me.Has = has <= Player.Doubt ? has : (byte)0; me.Near = near; me.Of = of; Judge();
                         if (race == _l.Race && _l.Phase != Phase.Lobby && me.P.Finish < 0 && fin > 0 && fin < 1e8 && Now > _l.Go) { me.P.Finish = fin; me.In = Now; } if (race == _l.Race && (_l.Phase == Phase.Racing || _l.Phase == Phase.Results)) { me.P.Splits = splits; if (home && me.P.Finish > 0) me.P.Home = true; } break;
                     }
                 case Wire.Kind.Begin: if (me.P.Id == HostId && !Foreign(from)) { var x = r.ReadUInt32(); if (x == _l.Race) Begin(); } break;
@@ -416,7 +416,7 @@ namespace W2W
         /// <summary>What stands on the host's page now. Something else than before: the others wait again until the host has gone there.</summary>
         public void Pick(string stage, string weather = "", string title = "", int metres = 0) { lock (_lock) { stage = Text.Place(stage); _l.Title = stage == "" ? "" : Text.Title(title); _l.Metres = (ushort)Math.Max(0, Math.Min(65535, metres)); weather = Weather.Clean(weather); if (stage != _l.Stage || weather != _l.Weather) _l.Ready = false; _l.Stage = stage; _l.Weather = weather; Judge(); } }
         /// <summary>What a player said about having the stage only counts for the stage that is picked now.</summary>
-        void Judge() { var sum = Text.Sum(_l.Stage); foreach (var x in _seats) x.P.Has = _l.Stage != "" && x.Of == sum && x.P.Id != HostId ? x.Has : (byte)0; }
+        void Judge() { var sum = Text.Sum(_l.Stage); foreach (var x in _seats) { x.P.Has = _l.Stage != "" && x.Of == sum && x.P.Id != HostId ? x.Has : (byte)0; x.P.Near = x.Near && x.P.Has == Player.Lacks; } }
         /// <summary>Who can't take part because the stage isn't in their game. The race neither waits for them nor for their finish.</summary>
         public string Without() { lock (_lock) return string.Join(", ", _seats.Where(x => x.P.Out).Select(x => x.P.Name)); }
         public void Go(bool there = true) { lock (_lock) if (_l.Stage != "") { _l.Ready = there; Tell(); } } // false: the host's game could not load it
@@ -523,7 +523,7 @@ namespace W2W
             if (_again) { _again = false; _nextJoin = 0; _knock = now + 8000; } if ((now - _heard > 2000 || now < _knock) && now >= _nextJoin) { _nextJoin = now + (now < _knock ? 300 : 1000); Knock(); }
             if (now - _heard > Patience) { Error = "The connection to the host was lost."; return; }
             if (now >= _nextPing) { _nextPing = now + (_pings.Count < 8 ? 100 : 500); Send(Wire.Pack(Wire.Kind.Ping, w => { w.Write(_token); w.Write(Clock.Ms); w.Write(Ping); })); }
-            if (now >= _nextInfo) { _nextInfo = now + 200; lock (_lock) Send(Wire.Pack(Wire.Kind.Info, w => { w.Write(_token); w.Write(++_infos); w.Write(_car); w.Write(_stage); w.Write(_on); w.Write(_race); w.Write(_finish); foreach (var f in _splits) w.Write(f); w.Write(_hurt); w.Write(_home); w.Write(_has); w.Write(_of); w.Write(_who); })); }
+            if (now >= _nextInfo) { _nextInfo = now + 200; lock (_lock) Send(Wire.Pack(Wire.Kind.Info, w => { w.Write(_token); w.Write(++_infos); w.Write(_car); w.Write(_stage); w.Write(_on); w.Write(_race); w.Write(_finish); foreach (var f in _splits) w.Write(f); w.Write(_hurt); w.Write(_home); w.Write(_has); w.Write(_of); w.Write(_who); w.Write((byte)(_near ? 1 : 0)); })); }
         }
         void Take(byte[] b)
         {
@@ -558,7 +558,7 @@ namespace W2W
         /// <summary>s.T is in this PC's clock; it goes out in the host's.</summary>
         public void Move(State s) { if (!Connected || !_synced) return; lock (_lock) { s.T += Slide(); s.Seq = ++_seq; } if (s.Sane()) { Told++; Send(Wire.Pack(Wire.Kind.State, w => { w.Write(_token); s.Write(w); })); } }
         /// <summary>Is the stage the host has picked in this game? What: see Player.Has.</summary>
-        public void Have(int what, string stage) { lock (_lock) { _has = (byte)(what >= 0 && what <= Player.Doubt ? what : 0); _of = Text.Sum(stage); } } byte _has; ushort _of;
+        public void Have(int what, string stage, bool near = false) { lock (_lock) { _near = near && what == Player.Lacks; _has = (byte)(what >= 0 && what <= Player.Doubt ? what : 0); _of = Text.Sum(stage); } } byte _has; ushort _of; bool _near;
         public void Tell(string car, string stage, bool on, uint race, double finish, float[] splits = null, byte[] damage = null, bool home = false) { lock (_lock) { _hurt = damage != null && damage.Length == Player.Hurt ? damage : new byte[Player.Hurt]; _home = home; _splits = splits != null && splits.Length == Player.Sectors ? splits : Player.NoSplits(); _car = Text.Id(car); _stage = Text.Id(stage); _on = on; _race = race; _finish = finish; } }
         public void Begin() { uint race; lock (_lock) race = Lobby.Race; if (Connected) for (int i = 0; i < 3; i++) Send(Wire.Pack(Wire.Kind.Begin, w => { w.Write(_token); w.Write(race); })); } // three times: the host only takes the first
         public Dictionary<int, State> Cars() { lock (_lock) return new Dictionary<int, State>(_cars); }

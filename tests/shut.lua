@@ -1,0 +1,11 @@
+-- Closing the results: for this player only, by a key that went down while they were shown; back with the same key, and by itself with the final result.
+package.path = arg[1] .. "/?.lua;" .. package.path; package.preload.UEHelpers = function() return {} end; function FName(s) return s end; local F = require("finish"); local bad = false
+local function is(c, what) print((c and "ok   " or "FAIL ") .. "close: " .. what); if not c then bad = true end end
+local down = {}; local pc = { bShowMouseCursor = false, IsInputKeyDown = function(_, k) return down[k.KeyName] == true end }
+is(F.wanted(pc, false, false) == false and pc.bShowMouseCursor == false, "no results: nothing shown, the mouse left alone"); down.Enter = true; is(F.wanted(pc, true, false) and F.wanted(pc, true, false), "a key that was down already doesn't close them"); is(pc.bShowMouseCursor == true, "the page brings the mouse")
+down.Enter = nil; is(F.wanted(pc, true, false), "still there"); down.Enter = true; is(not F.wanted(pc, true, false) and not F.wanted(pc, true, false), "Enter closes them, once however long it is held"); is(pc.bShowMouseCursor == false, "and the mouse goes as it was")
+down.Enter = nil; is(not F.wanted(pc, true, false), "they stay closed"); down.Gamepad_FaceButton_Right = true; is(F.wanted(pc, true, false), "B on a controller brings them back"); down.Gamepad_FaceButton_Right = nil; F.wanted(pc, true, false); down.Gamepad_FaceButton_Right = true; is(not F.wanted(pc, true, false), "and closes them")
+down = {}; is(not F.wanted(pc, true, false) and F.wanted(pc, true, true), "closed while waiting: the final result comes all the same"); down.Enter = true; is(not F.wanted(pc, true, true), "which can be closed too"); down = {}; F.wanted(pc, false, true); is(not F.wanted(pc, true, true), "away for a moment (the pause menu): still closed")
+F.reset(); is(F.wanted(pc, true, false), "a new race: its results are shown"); pc.bShowMouseCursor = true; F.wanted(pc, false, false, true); is(pc.bShowMouseCursor == true, "in the game's own menu the mouse isn't taken away")
+pc.IsInputKeyDown = function() error("no such key") end; is(F.wanted(pc, true, false), "a game that doesn't know a key: the results are simply shown")
+os.exit(bad and 1 or 0)

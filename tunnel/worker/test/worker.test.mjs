@@ -31,14 +31,21 @@ test("bad and large messages are refused", async () => {
   assert.equal(await send("0|join|x"), 413); assert.equal(await send("0|desc|a b"), 413); assert.equal(await send("0|desc|" + "a".repeat(7000)), 413); assert.equal(await send("x".repeat(30000)), 413);
   let s = 200; for (let i = 0; i < 5 && s === 200; i++) s = await send(Array(40).fill("0|cand|c").join("\n")); assert.equal(s, 429);
 });
-const races = async () => (await (await fetch(base + "/v1/races")).text()).split("\n").filter(l => l.startsWith("race|")).map(l => { const [, code, phase, stage, laps, players, max, wire] = l.split("|"); return { code, phase, stage: decodeURIComponent(stage), laps: +laps, players: +players, max: +max, wire: +wire }; });
+const races = async () => (await (await fetch(base + "/v1/races")).text()).split("\n").filter(l => l.startsWith("race|")).map(l => { const [, code, phase, stage, laps, players, max, wire, name] = l.split("|"); return { code, phase, stage: decodeURIComponent(stage), laps: +laps, players: +players, max: +max, wire: +wire, name: decodeURIComponent(name) }; });
 const find = async stage => (await races()).find(m => m.stage === stage);
 test("the public list: only who asks for it, and only what can be joined", async () => {
   const quiet = await open(), r = await open(), st = b => post(`/v1/rooms/${r.code}/status`, b, r.key).then(x => x.status); await join(r.code); assert.equal((await races()).length, 0);
-  assert.equal(await st("lobby|Alsace%20%3Cb%3E|3|1|4|1|9|0.9.3||0.0.0"), 200); assert.deepEqual(await races(), [{ code: r.code, phase: "lobby", stage: "Alsace b", laps: 3, players: 1, max: 4, wire: 9 }]);
+  assert.equal(await st("lobby|Alsace%20%3Cb%3E|3|1|4|1|9|0.9.3||0.0.0"), 200); assert.deepEqual(await races(), [{ code: r.code, phase: "lobby", stage: "Alsace b", laps: 3, players: 1, max: 4, wire: 9, name: "" }]);
   await st("racing|Alsace|3|4|4|1|9|0.9.3||"); assert.equal((await races()).length, 0, "full"); await st("racing|Alsace|3|3|4|1|9|0.9.3||"); assert.equal((await races())[0].phase, "racing"); await st("racing|Alsace|3|3|4|0|9|0.9.3||"); assert.equal((await races()).length, 0, "private");
   await st("racing|Alsace|3|3|4|1|9|0.9.3||"); const all = await (await fetch(base + "/v1/races")).text(); assert.ok(!all.includes(quiet.code) && !all.includes(r.key) && all.endsWith("end\n")); assert.equal(await st("party|x|1|1|4"), 413);
   const w = post(`/v1/rooms/${r.code}/poll?after=99`, "", r.key); await new Promise(d => setTimeout(d, 200)); assert.equal((await post(`/v1/rooms/${r.code}/close`, "", r.key)).status, 200); assert.equal((await w).status, 404); assert.equal((await races()).length, 0); assert.equal((await join(r.code)).status, 404);
+});
+test("the host's name: only with a public race, only as plain text, and never the old host's", async () => {
+  const r = await open(), says = (b, key = r.key) => post(`/v1/rooms/${r.code}/status`, b, key).then(x => x.status), mine = async () => (await races()).find(x => x.code === r.code), admin = async () => (await state()).sessions.find(x => x.stage === "Named"); const st = (open, name) => `lobby|Named|0|1|4|${open}|10|0.10.0-rc.4||0.0.0|${encodeURIComponent(name)}`;
+  assert.equal(await says(st(1, "Zoë K-1")), 200); assert.equal((await mine()).name, "Zoë K-1"); let a = await admin(); assert.equal(a.name, "Zoë K-1"); assert.equal(a.version, "0.10.0-rc.4");
+  await says(st(1, "<b>\u202eA|b\n www.evil.example/x " + "é".repeat(200))); let n = (await mine()).name; assert.match(n, /^bAb www evil example x$|^bAb www evil example ?x? ?é*$/); assert.ok([...n].length <= 23); await says(st(1, "J. Smith")); assert.equal((await mine()).name, "J Smith");
+  assert.equal(await says("lobby|Named|0|1|4|1|10|0.10.0-rc.4||0.0.0|%zz"), 413); await says(st(0, "Zoë")); assert.equal(await mine(), undefined); assert.equal((await admin()).name, "", "private: not kept, even when it is sent"); await says(st(1, "Zoë")); await says("off"); assert.equal((await admin()).name, "");
+  await says(st(1, "Zoë")); assert.equal((await post(`/v1/rooms/${r.code}/handover`, "", r.key)).status, 200); const t = await (await post(`/v1/rooms/${r.code}/take`, "", r.heir)).text(), key = field(t, "key"); assert.equal((await mine()).name, "", "after a takeover"); assert.equal(await says("lobby|Named|0|1|4|1|10|0.9.3||0.0.0", key), 200, "RC3 sends no name"); assert.equal((await mine()).name, "");
 });
 test("one address can't try codes for ever", async () => { let last; for (let i = 0; i < 70 && last !== 429; i++) last = (await post("/v1/rooms/ABCDEFGH/join", "", "", "9.9.9.9")).status; assert.equal(last, 429); });
 const pause = ms => new Promise(d => setTimeout(d, ms));

@@ -1,8 +1,7 @@
-# Publishes the zip in this repository as a release when a version tag like v0.9.3 is pushed.
+# Publishes the zip in this repository as a release. Only by hand: choose the version's tag, such as v0.10.0, under "Use workflow from".
 name: Release
 on:
-  push:
-    tags: ["v*"]
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:
@@ -12,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Is the tag this version?
-        run: test "v$(tr -d '\r\n ' < version.txt)" = "$GITHUB_REF_NAME"
+        run: test "v$(head -n 1 version.txt | tr -d '\r\n ')" = "$GITHUB_REF_NAME"
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}

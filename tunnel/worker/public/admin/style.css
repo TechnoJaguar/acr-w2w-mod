@@ -24,6 +24,7 @@ h3{font-size:1.25rem;line-height:1.25;overflow-wrap:anywhere}
 a{color:inherit}
 .people{list-style:none;margin-top:.75rem;border-top:1px solid var(--line)}
 .people li{display:grid;grid-template-columns:7rem minmax(0,1fr) auto;gap:.25rem 1rem;align-items:center;padding:.4rem 0;border-bottom:1px solid var(--line)}
+.who{min-width:0}.name{display:block;font-weight:600;overflow-wrap:anywhere}
 .people li:last-child{border-bottom:0;padding-bottom:0}
 .ids{display:flex;flex-wrap:wrap;gap:0 1.25rem;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .id{user-select:all;font-weight:700}

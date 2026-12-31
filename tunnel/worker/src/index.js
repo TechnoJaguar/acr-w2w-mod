@@ -4,12 +4,12 @@
 //   POST /v1/rooms/CODE/join             -> peer|N, key|KEY, ice|...      a guest
 //   POST /v1/rooms/CODE/send   (Key: ..) <- to|type|data                  a few lines at once; a guest only reaches the host (0)
 //   POST /v1/rooms/CODE/poll?after=N     -> m|seq|from|type|data          waits until there is something, 20 s at most
-//   POST /v1/rooms/CODE/status           <- phase|stage|laps|players|max|open|wire|version|peers|ways   the host. open 1: in the public list, with the code, so that anybody can join. Otherwise only the admin sees that there is a race
-//                                           laps 0: the stage doesn't go round. wire: which versions can race together. peers: 1,3 the guests who are here now. ways: direct.relay.none, how the lines went so far. Only "off": out of the list
+//   POST /v1/rooms/CODE/status           <- phase|stage|laps|players|max|open|wire|version|peers|ways|name   the host. open 1: in the public list, with the code, so that anybody can join. Otherwise only the admin sees that there is a race
+//                                           laps 0: the stage doesn't go round. wire: which versions can race together. peers: 1,3 the guests who are here now. ways: direct.relay.none, how the lines went so far. name: the host's, for the public list; it may be missing, and it is only kept while the race is public. Only "off": out of the list
 //   POST /v1/rooms/CODE/close
 //   POST /v1/rooms/CODE/handover         the host leaves and the race goes on: whoever has the heir's word may take the room at once
 //   POST /v1/rooms/CODE/take   (Key: the heir's word) -> key|KEY, heir|WORD, listed|N   a guest becomes the host of a race whose host is gone. The word comes with the room (heir|WORD) and the host passes it to its guests
-//   GET  /v1/races                       -> race|CODE|phase|stage|laps|players|max|wire   the public races with a free seat, for the server browser in the mod. Never a name, an address or an ID
+//   GET  /v1/races                       -> race|CODE|phase|stage|laps|players|max|wire|name   the public races with a free seat, for the server browser in the mod. name: the host's, or nothing. Never an address or an ID
 // Opening, joining and taking over carry two IDs of the player, so that somebody can be kept out: Pc, 32 hex digits the mod makes from this PC's number, and Steam, the number of the Steam account, as the mod says it. Both may be missing.
 //   /admin                               the admin's page, and only with a sign-in through Cloudflare Access: see admin.js
 import { DurableObject } from "cloudflare:workers";
@@ -20,6 +20,9 @@ const MOST_BODY = 24000, MOST_DATA = 1500, MOST_WAITING = 200, MOST_FROM_ONE = 4
 // AWAY: a host not heard for so long lets nobody in and is in no list. KEEP: after so long its room is gone. Between the two it can come back, as after a router's restart
 const QUIET = 15000, PROBE = 4000, // a race may be taken over when its host hasn't asked for so long, and then doesn't ask again within so long after it was woken
   AWAY = 60e3, ROOM_LIFE = 12 * 3600e3, PEER_LIFE = 120e3, PEERS_EACH = 8, TURN_LIFE = 4 * 3600, PHASES = ["lobby", "countdown", "racing", "results"];
+
+/** Anything of a player's that others read: letters, digits and a few signs, and no web address. */
+const plain = (s, signs, most) => [...s.replace(/[./]+(?=\D|$)/g, " ").replace(signs, "").replace(/ +/g, " ")].slice(0, most).join("").trim();
 
 /** One line for the log, written only inside the objects: the log keeps the address of a request next to what is written during it, and there the code stands.
   Never a code, a key, an address or a relay login: a race is named by the number it has in the public list, a player by its number in the race. */
@@ -127,7 +130,7 @@ export class Room extends DurableObject {
     this.save(); await this.ctx.storage.setAlarm(now + this.keep()); say("room opened", { room: this.s.id }); await this.tell({ phase: "lobby", stage: "", players: 1 }); return { key, heir };
   }
   /** What the list knows of this race. The admin sees all of them, the public only those whose host wants it. */
-  tell(m) { const s = this.s; if (m) s.m = { ...m, updated: Date.now() }; return s.m ? list(this.env).put(s.id, { ...s.m, code: s.code, who: s.who, born: s.born, open: !!s.open, host: s.me, guests: s.guests }) : null; }
+  tell(m) { const s = this.s; if (m) s.m = { ...m, updated: Date.now() }; return s.m ? list(this.env).put(s.id, { ...s.m, name: s.open && s.m.name || "", code: s.code, who: s.who, born: s.born, open: !!s.open, host: s.me, guests: s.guests }) : null; }
   canJoin(who) {
     if (!this.live()) return 404; if (this.away()) return 503; const old = Date.now() - PEER_LIFE; // a guest only asks here until its line stands
     for (const id in this.s.peers) if (id !== "0" && this.s.peers[id].heard < old && !this.waiting.has(+id)) delete this.s.peers[id]; 
@@ -163,13 +166,13 @@ export class Room extends DurableObject {
   seen(id) { const now = Date.now(); this.s.peers[id].heard = now; if (id === 0) { this.s.heard = now; this.s.until = now + ROOM_LIFE; if (now - (this.saved || 0) > 30e3) { this.saved = now; this.save(); } } } // written down twice a minute, not twice for every question: while the room is awake it knows it anyway
   async status(key, b) {
     const from = this.peer(key); if (from !== 0) return this.shut === key ? GONE : 403; const f = b.trim().split("|"), s = this.s;
-    if (f[0] === "off") { if (s.open) { s.open = false; this.save(); await this.tell(); } return 200; }
-    if (f.length < 5 || f.length > 10 || !PHASES.includes(f[0])) return 413;
-    let stage; try { stage = decodeURIComponent(f[1]).replace(/[./]+(?=\D|$)/g, " ").replace(/[^\p{L}\p{M}\p{N} '(),.:&+_-]/gu, "").slice(0, 60); } catch { return 413; }
+    if (f[0] === "off") { if (s.open) { s.open = false; if (s.m) s.m.name = ""; this.save(); await this.tell(); } return 200; }
+    if (f.length < 5 || f.length > 11 || !PHASES.includes(f[0])) return 413;
+    let stage, name; try { stage = plain(decodeURIComponent(f[1]), /[^\p{L}\p{M}\p{N} '(),.:&+_-]/gu, 60); name = f[5] === "1" ? plain(decodeURIComponent(f[10] || ""), /[^\p{L}\p{N} ._-]/gu, 23) : ""; } catch { return 413; }
     const n = (x, most) => Math.max(0, Math.min(most, parseInt(x, 10) || 0)), now = Date.now(); if (f[0] === "racing") s.started ??= now; else if (f[0] !== "results") s.started = null; s.open = f[5] === "1";
     const here = new Set((f[8] || "").split(",").slice(0, MOST_PEERS).map(Number)); for (const g of s.guests) g.here = here.has(g.n);
     const ways = (f[9] || "").split(".").map(x => n(x, 999)), was = s.ways || [0, 0, 0], more = [0, 1, 2].map(i => Math.max(0, (ways[i] || 0) - was[i])); if (ways.length === 3) s.ways = ways; if (ways.length === 3 && more.some(x => x)) await list(this.env).lines(more);
-    await this.tell({ phase: f[0], stage, laps: n(f[2], 99), players: n(f[3], 16), max: n(f[4], 16), started: s.started ?? null, wire: n(f[6], 255), version: (f[7] || "").replace(/[^\d.]/g, "").slice(0, 12), ways: s.ways || null }); this.save(); return 200;
+    await this.tell({ phase: f[0], stage, laps: n(f[2], 99), players: n(f[3], 16), max: n(f[4], 16), started: s.started ?? null, wire: n(f[6], 255), version: (f[7] || "").replace(/[^\w.-]/g, "").slice(0, 16), name, ways: s.ways || null }); this.save(); return 200;
   }
   /** The admin ends this race: the code is dead, and its host hears why the next time it asks. */
   async shutDown(why) { if (!this.live()) return false; await this.end(why, true); this.ctx.storage.kv.put("shut", this.shut); await this.ctx.storage.setAlarm(Date.now() + (+this.env.SHUT_MS || SHUT)); return true; }
@@ -183,7 +186,7 @@ export class Room extends DurableObject {
     if (!s.vacant) { if (Date.now() - s.peers[0].heard < quiet) return 409; // is the host there? A host that lives has a question waiting here, or asks again at once
       this.taking = true; try { const was = this.asks || 0; this.wake(0); await new Promise(done => setTimeout(done, probe)); if (this.s !== s) return 404; if ((this.asks || 0) !== was) return 409; } finally { this.taking = false; }
     }
-    const key = secret(), now = Date.now(); s.peers[0] = { key, box: s.peers[0].box, heard: now }; s.heard = now; s.until = now + ROOM_LIFE; s.who = who; s.me = me; s.guests = s.guests.filter(g => !same(g, me)); s.ways = null; s.heir = secret(); s.vacant = false; s.taken = (s.taken || 0) + 1; this.saved = now; this.save();
+    const key = secret(), now = Date.now(); s.peers[0] = { key, box: s.peers[0].box, heard: now }; s.heard = now; s.until = now + ROOM_LIFE; s.who = who; s.me = me; s.guests = s.guests.filter(g => !same(g, me)); s.ways = null; s.heir = secret(); s.vacant = false; if (s.m) s.m.name = ""; /* the old host's */ s.taken = (s.taken || 0) + 1; this.saved = now; this.save();
     say("room taken over", { room: s.id, times: s.taken, guests: Object.keys(s.peers).length - 1 }); await this.tell(); return `key|${key}\nheir|${s.heir}\nlisted|${s.open ? 2 : 0}\n`;
   }
   async close(key) { if (this.peer(key) !== 0) return this.shut === key ? GONE : 403; await this.end("closed by the host"); return 200; }
@@ -220,7 +223,7 @@ export class List extends DurableObject {
   races() {
     const each = {}, out = []; for (const x of Object.values(this.all)) {
       if (!x.open || Date.now() - x.updated > (+this.env.AWAY_MS || AWAY) || x.players >= x.max) continue; if ((each[x.who] = (each[x.who] || 0) + 1) > LISTED_EACH) continue;
-      out.push(["race", x.code, x.phase, encodeURIComponent(x.stage), x.laps, x.players, x.max, x.wire].join("|")); if (out.length >= MOST_LISTED) break;
+      out.push(["race", x.code, x.phase, encodeURIComponent(x.stage), x.laps, x.players, x.max, x.wire, encodeURIComponent(x.name || "")].join("|")); if (out.length >= MOST_LISTED) break;
     }
     return out.concat("end\n").join("\n");
   }

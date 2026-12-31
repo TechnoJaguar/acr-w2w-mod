@@ -17,4 +17,12 @@ start(); own.put = { 5, "the mod, by your key for it" }; go(car(5, 0, 0), car(5.
 start(); go(car(1, 0, 100, 170), car(1.05, 0, 0, -100)); is(has("was turned round"), "turned round on the spot"); start(); go(car(1, 0, 2000), car(1.05, 20, 100)); is(has("stopped dead"), "stopped dead against something")
 start(); local a = car(1, 0, 1000); contact.push(nil, a, 0, 100); contact.push(nil, car(1.01, 0, 1000), 0, 100); go(a, car(1.02, 20, 1000)); go(car(1.02, 20, 1000), car(1.04, 42, 1100)); is(#said == 0, "a push isn't told of before the game has taken it"); go(car(1.04, 42, 1100), car(1.06, 65, 1190)); is(has("should get 7.2 km/h that way and got 6.8, it was at 36 km/h"), "what the game made of a push")
 contact.push(nil, car(1.1, 0, 1000), 0, 300); for i = 1, 5 do go(car(1.1 + i / 50, i * 20, 1000), car(1.12 + i / 50, i * 20 + 20, 1000)) end; is(#said == 1, "once a second at most"); start(); contact.push(nil, car(1, 0, 1000), 0, 30); for i = 1, 5 do go(car(1 + i / 50, i * 20, 1000), car(1.02 + i / 50, i * 20 + 20, 1000)) end; is(#said == 0, "leaning on each other says nothing")
+-- Another car that leaps: said once, whole metres or not (RC3 stumbled over the half ones), and the news still goes in
+local leap = assert(src:match("\n(function own%.leap.-)\n%-%- For the log"), "own.leap isn't where it was"); start(); assert(load("local own = ...\n" .. leap))(own)
+local function news(seq, t, x) return { seq = seq, t = t, x = x, y = 0, vx = 0, vy = 0, s = x } end
+local o = { id = 3, motion = { last = news(1, 1, 0) } }; own.leap(o, news(2, 1.05, 10966.4), 5); is(has("the car of player 3 leapt 110 m, from 0.00 to 0.11 km, 0.1 s after"), "another car leaps, in broken metres")
+own.leap(o, news(2, 1.05, 10966.4), 5.1); own.leap(o, news(1, 1, 5000), 7); own.leap(o, news(3, 1.1, 900), 7); is(#said == 1, "once a second, and only for real leaps")
+ -- places where the game puts cars back
+start(); function ok(b) return b ~= nil end; local function box(x) return { K2_GetComponentLocation = function() return { X = x, Y = 0 } end } end; function FindAllOf(k) return k == "CrowdCharacterRespawnBoxComponent" and { box(5000), box(300) } or nil end; go(car(1, 0, 0), car(1.05, 900, 0)); is(has("CrowdCharacterRespawnBoxComponent 2, nearest 3.0 m; RespawnBoxComponent 0; RespawnPlanes 0"), "how near the crowd's places were")
+start(); own.put = { 1, "the mod" }; go(car(1, 0, 0), car(1.05, 900, 0)); is(#said == 1 and not said[1]:find("Crowd", 1, true), "not looked for when the mod did it")
 assert(bad == 0, bad .. " failed")
