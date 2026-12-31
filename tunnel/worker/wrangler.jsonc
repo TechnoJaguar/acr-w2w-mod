@@ -1,0 +1,30 @@
+{
+  "name": "acr-w2w-join",
+  // An open race keeps its room awake: on the free plan that is enough for about 28 hours of hosting a day, all races together. Beyond that it needs Workers Paid.
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  // the address stands in the mod too: InGame.Service
+  "routes": [{ "pattern": "acrw2w.simmsp.com", "custom_domain": true }],
+  "workers_dev": false,
+  // the admin's page. Every request goes to the Worker first, and it only hands the page out to who has signed in: see admin.js
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true, "html_handling": "none", "not_found_handling": "none" },
+  "durable_objects": { "bindings": [
+    { "name": "ROOMS", "class_name": "Room" },
+    { "name": "LIST", "class_name": "List" }
+  ] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room", "List"] }],
+  // per address and minute: opening rooms, and trying codes
+  "ratelimits": [
+    { "name": "OPENS", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } },
+    { "name": "JOINS", "namespace_id": "1002", "simple": { "limit": 20, "period": 60 } },
+    { "name": "CALLS", "namespace_id": "1003", "simple": { "limit": 300, "period": 60 } }
+  ],
+  // The log: only the lines the Worker writes itself. Not one line for every request: a request's address has the race's code in it
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
+  // TURN_API only changes in tests. Secrets: TURN_KEY_ID and TURN_KEY_API_TOKEN (wrangler secret put)
+  // QUIET_MS, PROBE_MS: a guest may take a race over when its host hasn't asked for so long (15000 by itself), and doesn't ask again within so long of being woken (4000)
+  // ACCESS_TEAM (https://NAME.cloudflareaccess.com) and ACCESS_AUD (the application's audience tag): who signs in there may open /admin. Without both there is no admin page. They are kept as secrets, so that a deploy from this file doesn't clear them
+  // FEED_SECONDS: how long an answer of /v1/races is kept and given to everybody who asks, 0: never
+  // Switches: TURN_OFF and LIST_OFF, anything but "" turns the relay or the public list off. RELAY_DAY: relay logins a day (one for each guest who joins), RELAY_DAY_EACH: for one address
+  "vars": { "TURN_API": "https://rtc.live.cloudflare.com", "TURN_OFF": "", "LIST_OFF": "", "RELAY_DAY": "500", "RELAY_DAY_EACH": "60", "FEED_SECONDS": "5" }
+}

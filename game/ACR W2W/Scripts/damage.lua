@@ -37,7 +37,7 @@ end
 function D.read(pawn, now)
     if now < (own.next or 0) and own.next - now < 1.5 then return own.blob end; own.next = now + 0.05; local id = pawn:GetFullName()
     if own.id ~= id or not ok(own.brain) then own = { id = id, next = now + 1, blob = WHOLE, brain = brain(pawn), at = 0, hurt = { glass = 0, panel = {}, dent = {} }, rest = {}, peak = {}, seen = {}, by = { 0, 0, 0 } }; if ok(own.brain) then own.names = names(pawn, own.brain) end; return own.blob end
-    local n, hurt, at = own.names, own.hurt, own.at; local dents = #n.dent; local last = dents + #n.panel
+    local n, hurt, at = own.names, own.hurt, own.at; if not n then return own.blob end; local dents = #n.dent; --[[ a car whose parts could not be read: whole for the others. Failing here every time kept its place from being told at all ]] local last = dents + #n.panel
     if at < dents then for i = at + 1, math.min(dents, at + 3) do local d = pawn.CarDeformer:GetDeformation(n.dent[i]); local was = hurt.dent[i]; if d < 0.02 then hurt.dent[i] = nil elseif not was or math.abs(was[1] - d) > 0.015 then hurt.dent[i] = { d, own.brain.DeformationControls[i].DeformationRand } end; own.at = i end
     else local all = own.brain.CarPieceControls; local fixed
         for k = at + 1, math.min(last, at + 4) do local i = k - dents; local c = all[i + 1]; own.at = k

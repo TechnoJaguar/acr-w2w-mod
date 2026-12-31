@@ -36,7 +36,7 @@ try {
     } else {
         [void](New-Item -ItemType Directory -Force "$Bin\ue4ss"); Get-ChildItem -LiteralPath "$root\ue4ss" | Copy-Item -Destination "$Bin\ue4ss" -Recurse -Force; Copy-Item -LiteralPath "$root\dwmapi.dll" $Bin; Say 'The mod loader (UE4SS) is in.'
     }
-    if (Test-Path -LiteralPath $to) { Remove-Item -LiteralPath $to -Recurse -Force } # an older version
+    if (Test-Path -LiteralPath $to) { Get-ChildItem -LiteralPath $to -Force | Where-Object Name -ne 'link' | Remove-Item -Recurse -Force } # an older version; what the player has set stays
     [void](New-Item -ItemType Directory -Force $to); Get-ChildItem -LiteralPath "$root\$mod" | Where-Object Name -ne 'link' | Copy-Item -Destination $to -Recurse -Force
     Say 'Done. Start the game from Steam and open Multiplayer > Wheel to Wheel.' 'Green'
 } catch [UnauthorizedAccessException] { Say "Windows doesn't allow writing there. Right-click the file and choose Run as administrator." 'Red'; exit 1 }

@@ -46,21 +46,84 @@ function C.hit(A, B, x, y, nx, ny, apart)
     local jx, jy = nx * j + tx * f, ny * j + ty * f; return { -jx * ma, -jy * ma, -(ax * jy - ay * jx) * ia, jx * mb, jy * mb, (bx * jy - by * jx) * ib }, -vn
 end
 
+-- ---------------------------------------------------------------- the same hit on both PCs
+-- Your car has your half of a hit at once. But the other PC sees the two cars a little differently, and may see another hit, or none. So of every two players the one with the lower number is the
+-- referee, whoever hosts. The other one tells which hits it saw (ASK), and the referee answers: that's how it was (YES, with how hard), or there was none (NO). What yours was more or less than that
+-- your car gets afterwards; after a NO nothing is taken back. Who saw nothing is hit only when the two cars, by what both have told of themselves, really were that close.
+-- A hit is told from its first moment on (the referee says SAW until it is sure). Who hears of one before having had it takes it over at once: the news that brings it also has their new speed in it,
+-- and with that your own PC would work out a hit that is much too weak.
+-- A hit goes along with the car's place for half a second, again and again, so a lost packet doesn't matter. In all the text: who for whom this isn't solid (a bit each), how many hits, and for each
+-- the other's number, its own number, what it says, the number it answers, how many ms ago, and what it did to the sender's car, in KG kg cm/s. Pushing and leaning is not a hit: that stays as it is.
+local H = { OPEN = 50, LAST = 0.05, SPAN = 0.2, NEAR = 0.15, TELL = 0.5, WAIT = 0.3, LEAST = 8, GAP = 15, KG = 200, M = 1150, ASK = 1, YES = 2, NO = 3, SAW = 4 }; C.H = H; C.me = 0
+local mine, count = {}, 0; local number = math.random(0, 255) -- where your car was; a new game begins with another number than the last one did
+local function keep(A, t) local l = mine[count]; if l and t >= l.t and t - l.t < 0.01 then return end; if l and t < l.t then mine = {}; count = 0 end; count = count % 64 + 1; local p = mine[count] or {}; mine[count] = p; p.t = t; p.x = A.x; p.y = A.y; p.yaw = A.yaw; p.vx = A.vx; p.vy = A.vy end
+local function was_at(list, t, b, r) -- where a car was at that moment, driven on from the last it told before. Nothing when that is too long ago
+    local best; for _, p in pairs(list) do if p.t <= t and (not best or p.t > best.t) then best = p end end; if not best or t - best.t > 0.25 then return end; local d = t - best.t; r.x = best.x + best.vx * d; r.y = best.y + best.vy * d; r.yaw = best.yaw; r.vx = best.vx; r.vy = best.vy; r.b = b; return r
+end
+local P, Q = {}, {}
+function C.truth(o, t, b, theirs) -- were they that close? And how fast did they close in
+    if not was_at(mine, t - 0.03, b, P) or not was_at(o.past, t - 0.03, theirs, Q) or math.abs(P.x - Q.x) + math.abs(P.y - Q.y) > 1500 then return false end
+    local deep, nx, ny = C.meet(P, Q); local rx, ry = P.vx - Q.vx, P.vy - Q.vy; return -deep < H.GAP + math.max(0, rx * nx + ry * ny) * 0.08, math.sqrt(rx * rx + ry * ry)
+end
+local function log_hit(k, t, x, y) -- x, y: what your car got, kg cm/s. A hit is all that comes within SPAN: cars that touch again at once are still in the same one
+    local h = k.open; local size = x * x + y * y; if h and (t < h.t or t > h.t + H.SPAN) then k.open = nil; h = nil end
+    if h then h.x = h.x + x; h.y = h.y + y; if size > (H.LEAST * 2 * H.M) ^ 2 then h.till = math.max(h.till, math.min(t + H.LAST, h.t + H.SPAN)); if h.what then h.said = t end; if h.ask then h.ask.done = false end end; return end
+    if size > (H.OPEN * H.M) ^ 2 then number = (number + 1) % 256; h = { n = number, t = t, till = t + H.LAST, x = x, y = y, of = 0, said = t }; k.open = h; k.hits[#k.hits + 1] = h; return end
+    k.small[#k.small + 1] = { t, x, y }
+end
+local function add(k, h) k.hits[#k.hits + 1] = h; if not k.open or h.t > k.open.t + H.SPAN then k.open = h end end
+local function next_number() number = (number + 1) % 256; return number end
+local function got(k, t) local x, y = 0, 0; for _, s in ipairs(k.small) do if math.abs(s[1] - t) < 0.12 then x = x + s[2]; y = y + s[3] end end; return x, y end
+local function like(k, t, x, y, free) -- your own hit that is the same as this one of theirs
+    local best; for _, h in ipairs(k.hits) do if h.what ~= H.NO and not (free and h.of ~= 0) and not h.fixed and math.abs(h.t - t) < H.NEAR and h.x * x + h.y * y < 0 and (not best or math.abs(h.t - t) < math.abs(best.t - t)) then best = h end end; return best
+end
+local function fit(x, y, fast, ma, mb) -- no harder than two cars can hit that met so fast
+    local most = (fast * 1.35 + 80) / (1 / ma + 1 / mb); local l = math.sqrt(x * x + y * y); if l > most then return x * most / l, y * most / l end; return x, y
+end
+-- Everything between you and one other: hears what they say, answers, and puts your car right. Gives what your car gets, and where from, when it is a hit you didn't have
+function C.agree(o, k, id, b, theirs, now, calm)
+    local s = o.last; local dx, dy, new = 0, 0, nil; local judge = C.me < id
+    for i = #k.hits, 1, -1 do local h = k.hits[i]; if now - h.t > 1.5 or now < h.t - 1 then table.remove(k.hits, i) end end; for i = #k.small, 1, -1 do local t = k.small[i][1]; if now - t > 1 or now < t - 1 then table.remove(k.small, i) end end; for i = #k.asks, 1, -1 do local t = k.asks[i].t; if now - t > 1.5 or now < t - 1 then table.remove(k.asks, i) end end
+    if k.heard ~= s.seq then k.heard = s.seq; local w = s.touch; local many = w and #w >= 2 and math.min(4, w:byte(2)) or 0; k.theirs = w and C.me < 8 and w:byte(1) and w:byte(1) >> C.me & 1 == 1 or false
+        for i = 0, many - 1 do if #w < 12 + i * 10 then break end; local who, n, what, of, ago, x, y = string.unpack("<BBBBI2i2i2", w, 3 + i * 10); if who == C.me and what == (judge and H.ASK or what) and (judge or what == H.YES or what == H.NO or what == H.SAW) then
+            local t = s.t - ago / 1000; local seen; for _, a in ipairs(k.asks) do if a.n == n and math.abs(a.t - t) < 0.5 then seen = true; if a.x ~= x * H.KG or a.y ~= y * H.KG or a.what ~= what then a.x = x * H.KG; a.y = y * H.KG
+                    if a.what == what and a.took then local h, fx, fy = a.took, fit(-a.x, -a.y, a.fast, b.m, theirs.m); local ex, ey = fx - a.fx, fy - a.fy; a.fx = fx; a.fy = fy; h.x = h.x + ex; h.y = h.y + ey; dx = dx + ex / b.m; dy = dy + ey / b.m elseif not judge then a.done = false end; a.what = what end end end; --[[ it went on ]] if not seen and now - t < 1.2 and #k.asks < 8 then k.asks[#k.asks + 1] = { n = n, what = what, of = of, t = t, x = x * H.KG, y = y * H.KG } end end end end
+    if #k.asks == 0 and #k.hits == 0 then return 0, 0 end; local function close(h) return now >= h.till or now < h.t end
+    for _, a in ipairs(k.asks) do if not a.done then
+        local h = a.hit or like(k, a.t, a.x, a.y, judge); if h and not close(h) or not h and a.what == H.SAW and calm then -- it is still going on here
+        elseif a.what == H.SAW and h then a.done = true
+        elseif judge then local sx, sy = got(k, a.t); local size = a.x * a.x + a.y * a.y
+            if h then h.of = a.n; h.what = H.YES; h.said = now; a.done = true
+            elseif not calm and not k.ghost and sx * a.x + sy * a.y < -0.2 * size then a.done = true; add(k, { n = next_number(), t = a.t, till = a.t, x = sx, y = sy, of = a.n, what = H.YES, said = now })
+            else local yes, fast = false, nil; if not calm and not k.ghost then yes, fast = C.truth(o, a.t, b, theirs) end
+                if yes then local x, y = fit(-a.x, -a.y, fast, b.m, theirs.m); a.done = true; a.took = { n = next_number(), t = a.t, till = math.max(a.t, math.min(now + H.LAST, a.t + H.SPAN)), x = x, y = y, of = a.n, said = now }; a.fx = x; a.fy = y; a.fast = fast; add(k, a.took); dx = dx + (x - sx) / b.m; dy = dy + (y - sy) / b.m; new = { x, y }
+                elseif now - a.t > H.WAIT then a.done = true; k.hits[#k.hits + 1] = { n = next_number(), t = a.t, till = a.t, x = 0, y = 0, of = a.n, what = H.NO, said = now } end end
+        elseif a.what == H.SAW then local yes, fast = false, nil; if not k.ghost then yes, fast = C.truth(o, a.t, b, theirs) end; if yes then local sx, sy = got(k, a.t); local x, y = fit(-a.x, -a.y, fast, b.m, theirs.m); a.done = true; a.took = { n = next_number(), t = a.t, till = math.max(a.t, math.min(now + H.LAST, a.t + H.SPAN)), x = x, y = y, of = a.n, said = now }; a.hit = a.took; a.fx = x; a.fy = y; a.fast = fast; add(k, a.took)
+                dx = dx + (x - sx) / b.m; dy = dy + (y - sy) / b.m; new = { x, y } end
+        else a.done = true
+            if a.what == H.NO then for _, m in ipairs(k.hits) do if (m == a.hit or m.n == a.of) and math.abs(m.t - a.t) < H.NEAR then m.what = H.NO; m.fixed = true; o.kicks = {} end end -- their car never had it: it isn't shown any more
+            elseif not calm and not k.ghost then local yes, fast = C.truth(o, a.t, b, theirs); if h or yes then local x, y = fit(-a.x, -a.y, fast or 0, b.m, theirs.m); if h and not fast then x, y = h.x, h.y end; local sx, sy; if h then sx, sy = h.x, h.y else sx, sy = got(k, a.t) end; local ex, ey = (x - sx) / b.m, (y - sy) / b.m
+                    if ex * ex + ey * ey > H.LEAST ^ 2 then dx = dx + ex; dy = dy + ey; if sx * sx + sy * sy < 0.04 * (x * x + y * y) then new = { x, y } end else x, y = sx, sy end
+                    if h then h.x = x; h.y = y; h.what = H.YES; h.fixed = true else h = { n = -1, t = a.t, till = a.t, x = x, y = y, of = a.n, what = H.YES, fixed = true }; add(k, h) end; a.hit = h; h.ask = a end end end end end
+    for _, h in ipairs(k.hits) do if close(h) and not h.what then if not judge then h.what = H.ASK; h.said = now elseif s.t > h.t + 0.02 then if C.truth(o, h.t, b, theirs) then h.what = H.YES; h.said = now elseif now - h.t > H.WAIT then h.what = H.NO; h.said = now end end end end
+    return dx, dy, new
+end
+local function pair_of() return { hits = {}, small = {}, asks = {} } end; C.pair_of = pair_of
+
 -- One pair, once per picture. A: you, and what all of this changes; B: them, as reckoned now (without c.side); o: their motion; k: what is kept of the pair. Gives how hard it was, where, which way, and whether they touch
 function C.pair(A, B, o, k, now, dt, calm)
     local side = o.side; local left = math.exp(-dt / 0.2); side[1] = side[1] * left; side[2] = side[2] * left; if side[1] * side[1] + side[2] * side[2] < 0.01 then side[1] = 0; side[2] = 0 end
-    B.x = B.x + side[1]; B.y = B.y + side[2]; local j = o.jolt; if j and now - j[1] > 0.3 then o.jolt = nil; j = nil end
+    B.x = B.x + side[1]; B.y = B.y + side[2]
     local deep, nx, ny = C.meet(A, B); local news = now - o.last.t < 0.6; if calm or not news or o.jumped and now - o.jumped < 0.6 and now >= o.jumped then k.ghost = true end
     if k.ghost then if deep < -5 and not calm and news and not (o.jumped and now - o.jumped < 0.6) then k.ghost = nil else side[1] = 0; side[2] = 0; return end end -- somebody was put down in somebody else, or was not heard of: they pass through each other until they are clear
-    local first = now - (k.at or -9) > 0.3; local struck = j and first and j[2] * nx + j[3] * ny > 0 -- they have felt a hit before you did: then you have had it too
-    if deep <= 0 and not (struck and deep > -80) then return end
+    if k.theirs then k.pass = true elseif k.pass and deep < -5 then k.pass = nil end; if k.pass then side[1] = 0; side[2] = 0; return end -- and so they do on the other PC: solid only when both are. This one isn't told to them, or each would wait for the other
+    local first = now - (k.at or -9) > 0.3; if deep <= 0 then return end
     local close = (A.vx - B.vx) * nx + (A.vy - B.vy) * ny; if first and deep > 100 + math.max(0, close) * dt * 2 then k.ghost = true; side[1] = 0; side[2] = 0; return end
-    if struck then B.vx = B.vx - j[2]; B.vy = B.vy - j[3]; B.w = B.w - math.rad(j[4]); o.jolt = nil end
-    local sx, sy = 0, 0; if deep > 0 then side[1] = side[1] + nx * deep; side[2] = side[2] + ny * deep else sx = -nx * (2 - deep); sy = -ny * (2 - deep) end -- never shown in each other
-    local x, y = C.spot(A, B, sx, sy); if not x then x = A.x + nx * 80; y = A.y + ny * 80 end; local off = math.sqrt(side[1] * side[1] + side[2] * side[2])
-    local d, hard, rub = C.hit(A, B, x, y, nx, ny, not struck and off > 3 and math.min(C.APART, off * C.PULL) or 0); if deep > 0 or d then k.at = now end; if not d then return nil, x, y, nx, ny, deep > 0 end
+    side[1] = side[1] + nx * deep; side[2] = side[2] + ny * deep -- never shown in each other
+    local x, y = C.spot(A, B, 0, 0); if not x then x = A.x + nx * 80; y = A.y + ny * 80 end; local off = math.sqrt(side[1] * side[1] + side[2] * side[2])
+    local d, hard, rub = C.hit(A, B, x, y, nx, ny, off > 3 and math.min(C.APART, off * C.PULL) or 0); k.at = now; if not d then return nil, x, y, nx, ny, true end
     local big = math.sqrt(d[1] * d[1] + d[2] * d[2]); if big ~= big or big > 4000 then return end
-    A.vx = A.vx + d[1]; A.vy = A.vy + d[2]; A.w = A.w + d[3]; if not struck then M.kick(o, now, d[4], d[5], math.deg(d[6])) end; return hard, x, y, nx, ny, true
+    A.vx = A.vx + d[1]; A.vy = A.vy + d[2]; A.w = A.w + d[3]; M.kick(o, now, d[4], d[5], math.deg(d[6])); log_hit(k, now, d[1] * A.b.m, d[2] * A.b.m); return hard, x, y, nx, ny, true
 end
 
 -- ---------------------------------------------------------------- your car in the game
@@ -103,18 +166,27 @@ function C.scrape(pawn, A, x, y, fast, now) -- fast: nil when nothing rubs
     if fast and fast > 100 then if not scrape or not ok(scrape.o) then local o = play(pawn, "DraggedCollisionEvent", A, x, y); if not o then return end; scrape = { o = o } end; scrape.till = now + 0.15; local v = clamp(fast / 1000, 0.15, 0.8); if math.abs(v - (scrape.v or 0)) > 0.05 then scrape.v = v; scrape.o:SetVolume(v) end
     elseif scrape and (now > scrape.till or now < scrape.till - 1) then if ok(scrape.o) then scrape.o:Stop() end; scrape = nil end
 end
-function C.stop() if scrape then pcall(function() if ok(scrape.o) then scrape.o:Stop() end end); scrape = nil end; own.given = nil; own.spin = 0; own.calm = nil; own.was = nil end -- the race is left
+function C.stop() if scrape then pcall(function() if ok(scrape.o) then scrape.o:Stop() end end); scrape = nil end; own.given = nil; own.spin = 0; own.calm = nil; own.was = nil; mine = {}; count = 0; C.forget() end -- the race is left
 
 -- Every picture, before the cars are placed. n: your car (main.lua's sample), off: it is held or being put somewhere
-local A, B = {}, {}; local pairs_of = setmetatable({}, { __mode = "k" }); local failed = {}
+local A, B = {}, {}; local pairs_of = setmetatable({}, { __mode = "k" }); local failed = {}; function C.forget() for c in pairs(pairs_of) do pairs_of[c] = nil end end
+function C.touch(now, all) -- what the others hear of it, with your car's place at the moment `now`. all: it is solid for nobody
+    local ghosts, list = all and 255 or 0, nil; for _, k in pairs(pairs_of) do if k.id and k.id < 8 and (k.ghost or own.calm) then ghosts = ghosts | 1 << k.id end; for _, h in ipairs(k.hits) do if h.said and h.n >= 0 and now - h.said < H.TELL and now >= h.t then list = list or {}; list[#list + 1] = { h, k.id } end end end
+    if not list then return ghosts == 0 and "\0\0" or string.char(ghosts, 0) end; if #list > 4 then table.sort(list, function(a, b) return a[1].said > b[1].said end) end; local s = string.char(ghosts, math.min(4, #list)); local function c(v) return clamp(math.floor(v / H.KG + 0.5), -32767, 32767) end
+    for i = 1, math.min(4, #list) do local h = list[i][1]; s = s .. string.pack("<BBBBI2i2i2", list[i][2], h.n, h.what or (C.me < list[i][2] and H.SAW or H.ASK), h.of, clamp(math.floor((now - h.t) * 1000 + 0.5), 0, 65535), c(h.x), c(h.y)) end; return s
+end
 local function careful(f, ...) if failed[f] then return end; local good, e = pcall(f, ...); if not good then failed[f] = true; print("[ACR W2W] contact: " .. tostring(e) .. "\n") end end
 function C.step(pawn, n, others, now, dt, off)
     local w = own.was; if w and w.of == pawn and (math.abs(n.x - w.x) + math.abs(n.y - w.y) > 250 + 2 * dt * (math.abs(n.vx) + math.abs(n.vy))) then own.calm = now end; if not w or w.of ~= pawn then own.calm = now; own.b = body(pawn); own.given = nil; own.spin = 0; w = { of = pawn }; own.was = w end; w.x = n.x; w.y = n.y
     if off then own.calm = now; own.spin = 0 end; if own.calm and (now - own.calm > 0.6 or now < own.calm) then own.calm = nil end; local calm = own.calm ~= nil; if dt <= 0 or math.abs(n.pitch) > 80 then return end
-    own.late = own.late + (own.spin - own.late) * math.min(1, dt * 20); A.x = n.x; A.y = n.y; A.yaw = n.yaw; A.vx = n.vx; A.vy = n.vy; A.w = math.rad(n.yr + own.spin - own.late); A.b = own.b; local vx, vy, turning = A.vx, A.vy, A.w; local rubs, rx, ry
-    for _, c in pairs(others) do local o = c.motion; if c.pivot and c.pos and not c.gone and o and o.last and math.abs(c.pos.X - n.x) < C.NEAR and math.abs(c.pos.Y - n.y) < C.NEAR and math.abs(c.pos.Z - n.z) < C.HIGH * 2 then
+    own.late = own.late + (own.spin - own.late) * math.min(1, dt * 20); A.x = n.x; A.y = n.y; A.yaw = n.yaw; A.vx = n.vx; A.vy = n.vy; A.w = math.rad(n.yr + own.spin - own.late); A.b = own.b; keep(A, n.at or now); local vx, vy, turning = A.vx, A.vy, A.w; local rubs, rx, ry
+    for _, c in pairs(others) do local o = c.motion; local k = pairs_of[c]
+        if k and (k.id ~= c.id or k.name ~= c.name or k.motion ~= o or k.told and o.last and o.last.t - k.told > 1) then k = nil; pairs_of[c] = nil end; if k and o.last then k.told = o.last.t end -- somebody else on that seat, or they were away: nothing counts from before
+        if k and o.last and c.body and k.id ~= C.me then local at = n.at or now; local dx, dy, new = C.agree(o, k, k.id, own.b, c.body, at, calm); if dx ~= 0 or dy ~= 0 then A.vx = A.vx + dx; A.vy = A.vy + dy
+                if new then local l = math.sqrt(new[1] ^ 2 + new[2] ^ 2); local nx, ny = -new[1] / l, -new[2] / l; local hard = math.sqrt(dx * dx + dy * dy) * (1 + own.b.m / c.body.m); local x, y = A.x + nx * 100, A.y + ny * 100; careful(C.bang, pawn, A, x, y, hard, now); if hard > 200 then careful(C.dent, pawn, A, x, y, nx, ny, hard) end end end end
+        if c.pivot and c.pos and not c.gone and o and o.last and math.abs(c.pos.X - n.x) < C.NEAR and math.abs(c.pos.Y - n.y) < C.NEAR and math.abs(c.pos.Z - n.z) < C.HIGH * 2 then
             local at = n.at or now; local p = M.at(o, at); if p and math.abs(p.x - o.side[1] - n.x) + math.abs(p.y - o.side[2] - n.y) < 900 and math.abs(p.z - n.z) < C.HIGH and math.abs(p.vx) < 12000 and math.abs(p.vy) < 12000 then
-                if c.body_of ~= c.actor then c.body_of = c.actor; c.body = body(c.actor) end; local k = pairs_of[c]; if not k then k = {}; pairs_of[c] = k end
+                if c.body_of ~= c.actor then c.body_of = c.actor; c.body = body(c.actor) end; if not k then k = pair_of(); k.id = c.id or 255; k.name = c.name; k.motion = o; k.told = o.last.t; pairs_of[c] = k end
                 B.x = p.x - o.side[1]; B.y = p.y - o.side[2]; B.yaw = p.yaw; B.vx = p.vx; B.vy = p.vy; B.w = math.rad(clamp(p.yr, -400, 400)); B.b = c.body
                 local hard, x, y, nx, ny, touching = C.pair(A, B, o, k, at, dt, calm); if touching then rubs = math.max(rubs or 0, math.abs((B.vx - A.vx) * -ny + (B.vy - A.vy) * nx)); rx = x; ry = y end
                 if hard and hard > 60 then careful(C.bang, pawn, A, x, y, hard, now); if hard > 200 then careful(C.dent, pawn, A, x, y, nx, ny, hard) end end

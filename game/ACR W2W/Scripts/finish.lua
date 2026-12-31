@@ -29,7 +29,7 @@ local CARS = { AlfaRomeoGiuliaGTAJunior1300 = "Alfa Romeo Giulia GTA 1300 Junior
 local function car_name(id) local n = (id or ""):match("([^/]+)$") or ""; return CARS[n] or n:gsub("(%l)(%u)", "%1 %2"):gsub("_", " ") end
 local function clock(s) local ms = math.floor(s * 1000 + 0.5); return string.format("%02d:%02d.%03d", ms // 60000, ms // 1000 % 60, ms % 1000) end
 local function part(t, k) if not t[k] or t[k] <= 0 then return end; if k == 1 then return t[1] end; return t[k - 1] and t[k - 1] > 0 and t[k] - t[k - 1] or nil end
-local WIDE, LEFT, TOP, HIGH = 1740, -870, 230, 56 -- as wide as the game's own table
+local WIDE, LEFT, TOP, HIGH, MOST = 1740, -870, 230, 56, 6 -- as wide as the game's own table; as many rows as there may ever be players: six of them and their sectors still fit the screen
 local page
 local function make(class, outer) return StaticConstructObject(StaticFindObject("/Script/UMG." .. class), outer) end
 local function widget(pc, name) local p = BOARDS .. name .. "." .. name .. "_C"; local c = StaticFindObject(p); if not ok(c) then LoadAsset(p); c = StaticFindObject(p) end; if not ok(c) then error("no " .. name, 0) end; local w = StaticFindObject("/Script/UMG.Default__WidgetBlueprintLibrary"):Create(pc, c, pc); if not ok(w) then error("can't make " .. name, 0) end; return w end
@@ -43,7 +43,7 @@ local function build(pc)
     p.slots.back = box(LEFT - 40, TOP - 110, WIDE + 80, 200, DARK, 0.93); box(LEFT - 40, TOP - 110, WIDE + 80, 4, RED, 1)
     text("title", LEFT, TOP - 96, 700, 30, WHITE, 0); text("stage", LEFT + WIDE - 900, TOP - 86, 900, 18, GREY, 2); text("under", LEFT, TOP, WIDE, 18, GREY, 0)
     p.head = widget(pc, "WB_PostRaceOverallHeader"); place(p.head, LEFT, TOP - 40, WIDE, 40); p.head2 = widget(pc, "WB_PostRaceLeaderboarSectorsHeader"); p.slots.head2 = place(p.head2, LEFT, TOP, WIDE, 40)
-    for i = 1, 4 do p.rows[i] = widget(pc, "WB_PostRaceSingleEventOverallRow"); place(p.rows[i], LEFT, TOP + (i - 1) * HIGH, WIDE, HIGH - 4); p.parts[i] = widget(pc, "WB_PostRaceSingleEventSectorsRow"); p.slots["part" .. i] = place(p.parts[i], LEFT, TOP, WIDE, HIGH - 4) end
+    for i = 1, MOST do p.rows[i] = widget(pc, "WB_PostRaceSingleEventOverallRow"); place(p.rows[i], LEFT, TOP + (i - 1) * HIGH, WIDE, HIGH - 4); p.parts[i] = widget(pc, "WB_PostRaceSingleEventSectorsRow"); p.slots["part" .. i] = place(p.parts[i], LEFT, TOP, WIDE, HIGH - 4) end
     for _, r in ipairs(p.rows) do for _, k in ipairs({ "pilotFlag", "CoDriverHorizontalBox", "PenaltyIcon", "PositionImage", "Separator" }) do pcall(function() r[k]:SetVisibility(1) end) end end
     for _, r in ipairs(p.parts) do for _, k in ipairs({ "pilotFlag", "CoDriverHorizontalBox", "Separator" }) do pcall(function() r[k]:SetVisibility(1) end) end end
     for _, t in ipairs({ p.head, p.rows[1], p.rows[2], p.rows[3], p.rows[4] }) do for _, k in ipairs({ "CategoryTextBlock", "PenaltyTextBlock", "PositionImage" }) do pcall(function() show_it(t[k], false) end) end end -- nothing to say in these columns
@@ -65,10 +65,10 @@ end
 -- rows, best first: { name, car, fin = ms or -1, splits, me, s = nil if not here any more }. sectors: how many the stage has
 function finish.show(pc, rows, sectors, stage, under, names)
     if page and not ok(page.w) then page = nil end; if not page then page = build(pc) end; if page.hidden then page.hidden = nil; page.w:SetVisibility(3) end; if not page.open then page.open = true; game_info(false); page.stage = stage_name(stage) end
-    if page.count ~= #rows then page.count = #rows; local y = TOP + #rows * HIGH + 66; page.slots.head2:SetPosition({ X = LEFT, Y = y - 40 }); for i = 1, 4 do page.slots["part" .. i]:SetPosition({ X = LEFT, Y = y + (i - 1) * HIGH }) end; y = y + #rows * HIGH + 14; page.slots.under:SetPosition({ X = LEFT, Y = y }); page.slots.back:SetSize({ X = WIDE + 80, Y = y + 50 - (TOP - 110) }) end
+    if page.count ~= #rows then page.count = #rows; local y = TOP + #rows * HIGH + 66; page.slots.head2:SetPosition({ X = LEFT, Y = y - 40 }); for i = 1, MOST do page.slots["part" .. i]:SetPosition({ X = LEFT, Y = y + (i - 1) * HIGH }) end; y = y + #rows * HIGH + 14; page.slots.under:SetPosition({ X = LEFT, Y = y }); page.slots.back:SetSize({ X = WIDE + 80, Y = y + 50 - (TOP - 110) }) end
     put("title", page.text.title, "RESULTS"); put("stage", page.text.stage, page.stage); put("under", page.text.under, under or "")
     local best = {}; for k = 1, sectors do for _, r in ipairs(rows) do local t = part(r.splits, k); if t and (not best[k] or t < best[k]) then best[k] = t end end end
-    for i = 1, 4 do local r, a, b = rows[i], page.rows[i], page.parts[i]; seen("a" .. i, a, r ~= nil); seen("b" .. i, b, r ~= nil); if r then
+    for i = 1, MOST do local r, a, b = rows[i], page.rows[i], page.parts[i]; seen("a" .. i, a, r ~= nil); seen("b" .. i, b, r ~= nil); if r then
             local c = r.me and AMBER or WHITE; local time = r.fin >= 0 and clock(r.fin / 1000) or r.s and "driving" or "not here"; local tc = r.fin >= 0 and WHITE or GREY; local place = r.fin >= 0 and tostring(i) or "-"
             put("p" .. i, a.PositionTextBlock, place, c); put("q" .. i, a.OverallPositionTextBlock, ""); put("n" .. i, a.DriverNameTextBlock, r.name, c); put("c" .. i, a.CarModelTextBlock, car_name(r.car));
             put("t" .. i, a.TimeTextBlock, time, tc); put("d" .. i, a.TimeDifferenceTextBlock, i > 1 and r.fin >= 0 and rows[1].fin >= 0 and string.format("+%.3f", (r.fin - rows[1].fin) / 1000) or "", GREY)

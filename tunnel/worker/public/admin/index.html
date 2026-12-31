@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Race control</title>
+<link rel="icon" href="/admin/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/admin/style.css">
+<script type="module" src="/admin/app.js"></script>
+</head>
+<body>
+<header>
+  <h1>Race control</h1>
+  <p id="fresh" role="status">Loading</p>
+</header>
+<main>
+  <p id="problem" class="problem" role="alert" hidden></p>
+  <section aria-labelledby="h-s">
+    <h2 id="h-s">Open races</h2>
+    <div id="sessions"></div>
+  </section>
+  <section aria-labelledby="h-h">
+    <h2 id="h-h">Service health</h2>
+    <div class="scroll" tabindex="0" role="region" aria-labelledby="h-h"><table id="days"></table></div>
+    <p class="hint">Days are in UTC. Cloudflare has the <a href="https://dash.cloudflare.com/?to=/:account/workers/services/view/acr-w2w-join/production/metrics" rel="noreferrer" target="_blank">request counts and errors</a> and the <a href="https://dash.cloudflare.com/?to=/:account/workers/services/view/acr-w2w-join/production/observability/logs" rel="noreferrer" target="_blank">log</a>.</p>
+  </section>
+  <section aria-labelledby="h-b">
+    <h2 id="h-b">Banned players</h2>
+    <form id="add">
+      <label>Player ID or Steam ID<input name="ident" required maxlength="40" autocomplete="off" spellcheck="false"></label>
+      <label>Note<input name="note" maxlength="200" autocomplete="off"></label>
+      <button>Ban</button>
+    </form>
+    <div id="bans"></div>
+    <p class="hint">A ban works on either ID. Both are as the player's mod reports them, so a changed mod can fake them. Players on versions before RC3 send no ID and can't be banned.</p>
+  </section>
+  <section aria-labelledby="h-l">
+    <h2 id="h-l">What was done here</h2>
+    <ul id="log"></ul>
+  </section>
+</main>
+<dialog id="ask" aria-labelledby="ask-t">
+  <form method="dialog">
+    <h2 id="ask-t"></h2>
+    <p id="ask-p"></p>
+    <label id="ask-n">Note<input maxlength="200" autocomplete="off"></label>
+    <div class="buttons"><button type="button" id="ask-no" class="quiet">Cancel</button><button value="yes" id="ask-y"></button></div>
+  </form>
+</dialog>
+</body>
+</html>

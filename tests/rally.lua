@@ -1,0 +1,29 @@
+-- How far a car is shown from where it really is, on a rally drive over a real kind of line. The drive has what makes it hard: brakes and throttle that come at once, bends one after
+-- another, slides and bumps. What is sent is made as main.lua's `sample` does it, from pictures. Marks are those of the plan: 95 of 100 positions within so many cm.
+package.path = arg[1] .. "/?.lua;" .. package.path; local M = require("motion"); local bad = 0; local SOFT, QUICK = 20, 2 -- as in main.lua: how quickly the acceleration follows, and the turning that much quicker
+local T, N = {}, 100 * 1000
+local function drive(rough) T = {}; math.randomseed(21); local PEDAL, LEAN, BUMP, SWING = 0.07 / rough, 0.13 / rough, 9 * rough, 0.25 * rough ^ 2; local x, y, yaw, v, al, at, slip = 0, 0, 0, 2200, 0, 0, 0; local goal, bend, change, turnin = 400, 0, 0, 0; local b = { 0, 0, 0, 0 }
+    for n = 0, N do local d = 0.001
+        if n >= change then change = n + math.random(500, 2200); local r = math.random(); goal = (v > 3600 or r < 0.3) and -math.random(400, 900) or v < 1200 and 550 or r < 0.85 and math.random(200, 550) or -100 end
+        if n >= turnin then turnin = n + math.random(400, 1800); local r = math.random(); bend = r < 0.25 and 0 or (math.random() - 0.5) * 2 * 950 end
+        if v < 900 then goal = 500 end; al = al + (goal - al) * d / PEDAL; at = at + (bend - at) * d / LEAN -- pedals act within 70 ms, the car leans into a bend within 130
+        for i = 1, 2 do b[i + 2] = b[i + 2] + ((math.random() - 0.5) * 30000 - 900 * b[i] - 25 * b[i + 2]) * d * 1; b[i] = b[i] + b[i + 2] * d end -- bumps, about 5 a second
+        local fa, sa = al + BUMP * b[1], at + BUMP * b[2]; local w = at / math.max(v, 900); v = v + fa * d; local h = math.rad(yaw); local dir = { math.cos(h), math.sin(h) }; yaw = yaw + math.deg(sa / math.max(v, 900)) * d
+        slip = slip + (math.deg(w) * SWING - slip) * d / 0.2; local vx, vy = v * dir[1], v * dir[2]; T[n] = { t = n / 1000, x = x, y = y, z = 0, pitch = 0, roll = 0, yaw = yaw + slip, vx = vx, vy = vy, vz = 0 }; x = x + vx * d; y = y + vy * d end end
+drive(1)
+local function truth(t) local n = math.floor(t * 1000); local a, b, k = T[n], T[n + 1], t * 1000 - n; local r = {}; for q, v in pairs(a) do r[q] = v + (b[q] - v) * k end; r.t = t; return r end
+local function soft(was, is, most, dt) is = math.max(-most, math.min(most, is)); return was + (is - was) * math.min(1, dt * SOFT) end
+local function send(fps) -- what the other PC tells: once per picture, 64 times a second at most, with a physics clock that runs a few ms unevenly
+    local out, o, last, seq = {}, nil, 0, 0; local t = 1; local r0 = 0; while t < 98 do t = t + (0.92 + 0.16 * math.random()) / fps; r0 = r0 * 0.7 + (math.random() - 0.5) * 0.004; local r = truth(t + r0); local n = { x = r.x, y = r.y, z = 0, pitch = 0, yaw = r.yaw, roll = 0, vx = r.vx, vy = r.vy, vz = 0, ax = 0, ay = 0, yr = 0, t = t, steer = 0, e = 0 }
+        if o then local dt = t - o.t; n.ax = soft(o.ax, (n.vx - o.vx) / dt, 2500, dt); n.ay = soft(o.ay, (n.vy - o.vy) / dt, 2500, dt); n.yr = soft(o.yr, (n.yaw - o.yaw) / dt, 300, dt * QUICK); n.e = M.beat(o.e, n.x - o.x, n.y - o.y, (n.vx + o.vx) / 2, (n.vy + o.vy) / 2, dt) end; o = n
+        if t - last >= 0.0155 then last = (t - last < 0.031) and last + 0.0155 or t; seq = seq + 1; local s = {}; for k, v in pairs(n) do s[k] = v end; s.x = n.x - n.vx * n.e; s.y = n.y - n.vy * n.e; s.yaw = n.yaw - n.yr * n.e; s.seq = seq; out[#out + 1] = s end end; return out end
+local function run(name, trip, jitter, loss, mark, fps, gaps)
+    math.randomseed(4); local q = {}; for _, s in ipairs(send(fps or 60)) do if math.random() >= loss and not (gaps and s.t % 4 < gaps) then q[#q + 1] = { at = s.t + trip / 2 + (math.random() - 0.5) * jitter + math.random() * 0.006, s = s } end end; table.sort(q, function(a, b) return a.at < b.at end)
+    local o, i, newest, list, shake, last = M.new(), 1, 0, {}, {}, {}; local worst = 0; local yaws = {}
+    local now = 2; while now < 97 do local dt = (0.92 + 0.16 * math.random()) / 60; now = now + dt; local s; while q[i] and q[i].at <= now do if q[i].s.seq > newest then newest = q[i].s.seq; s = q[i].s end; i = i + 1 end; if s then M.push(o, s, now) end
+        local c = M.at(o, now); if c then local r = truth(now); local ex, ey = c.x - r.x, c.y - r.y; list[#list + 1] = math.sqrt(ex * ex + ey * ey); yaws[#yaws + 1] = math.abs(c.yaw - r.yaw); if last[1] then shake[#shake + 1] = math.sqrt((ex - last[1]) ^ 2 + (ey - last[2]) ^ 2) end; last = { ex, ey } end end
+    table.sort(list); table.sort(shake); table.sort(yaws); local function p(l, k) return l[math.max(1, math.floor(#l * k))] end; local good = not mark or p(list, 0.95) <= mark; if not good then bad = bad + 1 end
+    print(string.format("%s %-34s 95%% within %5.1f cm%s, half within %4.1f, worst %5.1f; step in one picture: 95%% %4.1f, 99%% %4.1f, worst %4.1f cm; heading 95%% %.1f deg", good and "ok  " or "FAIL", name, p(list, 0.95), mark and " (mark " .. mark .. ")" or "", p(list, 0.5), list[#list], p(shake, 0.95), p(shake, 0.99), shake[#shake], p(yaws, 0.95))); return p(list, 0.95), p(shake, 0.99) end
+run("20 ms ping", 0.02, 0.004, 0, 5); run("80 ms ping", 0.08, 0.01, 0.01, 5); run("60 ms ping, they have 21 fps", 0.06, 0.01, 0.01, nil, 21); run("150 ms ping, 30 jitter, 5% loss", 0.15, 0.03, 0.05, 10); run("150 ms, they have 37 fps", 0.15, 0.03, 0.05, nil, 37); run("250 ms ping, 40 jitter, 5% loss", 0.25, 0.04, 0.05); run("80 ms, dropouts of 0.3 s", 0.08, 0.01, 0.01, nil, 60, 0.3)
+print("gravel: harder on the pedals, sliding, twice the bumps"); drive(2); run("60 ms ping, they have 21 fps", 0.06, 0.01, 0.01, nil, 21); run("80 ms ping", 0.08, 0.01, 0.01); run("150 ms ping, 30 jitter, 5% loss", 0.15, 0.03, 0.05); run("250 ms ping, 40 jitter, 5% loss", 0.25, 0.04, 0.05); run("80 ms, dropouts of 0.3 s", 0.08, 0.01, 0.01, nil, 60, 0.3)
+os.exit(bad == 0 and 0 or 1)
