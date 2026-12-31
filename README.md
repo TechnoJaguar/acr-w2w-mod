@@ -2,9 +2,9 @@
 
 Wheel to wheel for Assetto Corsa Rally: up to 6 of you on the same stage at the same time, seeing each other's real cars. No server to rent and no port to open: one of you hosts, the others type a code. Unofficial fan tool. No game file is changed.
 
-This is a fork of [ACR W2W by KnedlOF](https://github.com/KnedlOF/ACR_W2W_muliplayer), who made the mod. It starts from version 0.9.3 and is now at **RC3**, a test version that has not been raced in the game yet.
+This is a fork of [ACR W2W by KnedlOF](https://github.com/KnedlOF/ACR_W2W_muliplayer), who made the mod. It starts from version 0.9.3 and is now at **0.10.0 RC3**, which has not been raced in the game yet.
 
-**[Download RC3](../../releases/tag/rc3)** (test version) or see [what's new](#whats-new-since-093)
+**[Download 0.10.0 RC3](../../releases/tag/v0.10.0-rc.3)** (test version) or see [what's new](#whats-new-since-093)
 
 The original author's channels:
 
@@ -56,7 +56,7 @@ What the game doesn't allow is a second driver at the pedals. So the others' car
 ### Known limits
 
 - Everybody in a race needs RC3. It can't play with 0.9.3 or with RC1 or RC2.
-- It still calls itself 0.9.3, and its update notice looks at the original project, not at this one. Look here for newer versions of this fork.
+- In the game it still calls itself 0.9.3, and its update notice looks at the original project, not at this one. Look here for newer versions of this fork.
 - A race joined by address instead of by code can't be carried on by another player when the host leaves.
 - On one slow laptop, RC2 moved the player's own car once in a race as if it had hit something. The cause is not known; RC3 writes it to the log when it happens.
 - The race's packets are not encrypted, and the two IDs the service uses for bans are only what the mod itself reports.
@@ -77,7 +77,7 @@ Player names are not sent. The IDs are gone when the race ends, except on the li
 
 ## Install (everybody)
 
-Download [ACR_W2W_RC3.zip](../../releases/download/rc3/ACR_W2W_RC3.zip), close the game, then pick one way:
+Download [ACR_W2W_RC3.zip](../../releases/download/v0.10.0-rc.3/ACR_W2W_RC3.zip), close the game, then pick one way:
 
 **With the installer:** unpack the zip anywhere and double-click `Install.bat`. It finds the game through Steam, adds the mod loader (UE4SS) if you have none, and leaves your other mods alone. If Windows warns about it, choose **More info > Run anyway**.
 
