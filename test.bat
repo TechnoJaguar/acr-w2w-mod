@@ -9,6 +9,7 @@ texlua tests\files.lua "game\ACR W2W\Scripts\main.lua" build\sample_in.bin || ex
 texlua tests\motion.lua "game/ACR W2W/Scripts" || exit /b 1
 texlua tests\rally.lua "game/ACR W2W/Scripts" || exit /b 1
 texlua tests\tags.lua "game/ACR W2W/Scripts" || exit /b 1
+texlua tests\screen.lua "game/ACR W2W/Scripts" || exit /b 1
 texlua tests\kick.lua "game/ACR W2W/Scripts" || exit /b 1
 texlua tests\shut.lua "game/ACR W2W/Scripts" || exit /b 1
 texlua tests\dust.lua "game/ACR W2W/Scripts" || exit /b 1
@@ -21,4 +22,5 @@ texlua tests\jump.lua "game/ACR W2W/Scripts" || exit /b 1
 if not exist build\door mkdir build\door
 texlua tests\door.lua "game/ACR W2W/Scripts" build/door || exit /b 1
 if not exist build\empty mkdir build\empty
+texlua tests\cars.lua "game/ACR W2W/Scripts" || exit /b 1
 texlua tests\menu.lua "game/ACR W2W/Scripts" build/empty/ || exit /b 1

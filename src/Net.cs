@@ -388,7 +388,7 @@ namespace W2W
                     {
                         var seq = r.ReadUInt32(); var car = Text.Id(Wire.Str(r)); var stage = Text.Id(Wire.Str(r)); var on = r.ReadBoolean(); var race = r.ReadUInt32(); var fin = r.ReadDouble(); var splits = Player.ReadSplits(r); var hurt = Player.ReadDamage(r); var home = r.ReadBoolean(); var has = r.ReadByte(); var of = r.ReadUInt16(); var who = r.BaseStream.Length - r.BaseStream.Position >= 8 ? r.ReadUInt64() : 0; var near = r.BaseStream.Position < r.BaseStream.Length && r.ReadByte() == 1; if (who != 0 && !me.P.Bot && me.P.Id != HostId) { me.Who = who; if (_out.Contains(Mark(who))) { Kick(me.P.Id); return; } /* removed under an earlier code of this race */ }
                         if (me.InfoSeq != 0 && (int)(seq - me.InfoSeq) <= 0) return; me.InfoSeq = seq; me.P.Car = car; me.P.Stage = stage; me.P.OnStage = on; me.P.Damage = hurt; me.Has = has <= Player.Doubt ? has : (byte)0; me.Near = near; me.Of = of; Judge();
-                        if (race == _l.Race && _l.Phase != Phase.Lobby && me.P.Finish < 0 && fin > 0 && fin < 1e8 && Now > _l.Go) { me.P.Finish = fin; me.In = Now; } if (race == _l.Race && (_l.Phase == Phase.Racing || _l.Phase == Phase.Results)) { me.P.Splits = splits; if (home && me.P.Finish > 0) me.P.Home = true; } break;
+                        if (race == _l.Race && _l.Phase != Phase.Lobby && me.P.Finish < 0 && fin > 0 && fin < 1e8 && Now > _l.Go) { me.P.Finish = fin; me.In = Now; Log.Say("host: player " + me.P.Id + " has finished race " + _l.Race + " in " + (fin / 1000).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " s"); } if (race == _l.Race && (_l.Phase == Phase.Racing || _l.Phase == Phase.Results)) { me.P.Splits = splits; if (home && me.P.Finish > 0) me.P.Home = true; } break;
                     }
                 case Wire.Kind.Begin: if (me.P.Id == HostId && !Foreign(from)) { var x = r.ReadUInt32(); if (x == _l.Race) Begin(); } break;
                 case Wire.Kind.Leave: _seats.Remove(me); Log.Say("host: player " + me.P.Id + " has left"); break;
@@ -442,6 +442,7 @@ namespace W2W
             var there = here.Any(x => x.P.Id == HostId && x.P.OnStage); if (there && _l.Stage != "") _l.Ready = true; else if (_there && !there) _l.Ready = false; _there = there; /* back in the menu the host may pick another one */ if (_l.Phase == Phase.Countdown && now >= _l.Go) _l.Phase = Phase.Racing;
             var done = here.Where(x => x.P.Finish > 0).ToList(); // all who still drive are in, and at the marshal or back in the menu. Who stands still doesn't hold the others up for ever
             if (_l.Phase == Phase.Racing && done.Count > 0 && here.All(x => x.P.Finish > 0 || now - Math.Max(x.Moved, _l.Go + x.P.Slot * _l.Gap * 1000) > Still) && /* nobody stands still before their own start */ (done.All(x => x.P.Home || !x.P.OnStage) || now - done.Max(x => x.In) > Patience)) { foreach (var x in here) if (x.P.Finish <= 0) Log.Say("host: player " + x.P.Id + " is not waited for: not 50 m further in " + (int)(Still / 1000) + " s"); _l.Phase = Phase.Results; }
+            if (_l.Phase == Phase.Racing && done.Count > 0 && now - _waits > 30000) { _waits = now; var on = here.Where(x => x.P.Finish <= 0).ToList(); Log.Say("host: the results wait for " + (on.Count > 0 ? string.Join("; ", on.Select(x => "player " + x.P.Id + (x.P.OnStage ? " at " + (x.Far / 100000).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " km" : " in the menu") + ", last got on " + (int)((now - x.Moved) / 1000) + " s ago")) : "who is in to come to a stop")); }
             if (_l.Phase != Phase.Lobby && _seats.All(x => !x.P.OnStage)) { _l.Phase = Phase.Lobby; _together = -1; foreach (var x in _seats) Fresh(x.P); } // all went back to the menu
             if (_l.Phase == Phase.Lobby && Auto && _seats.Count(x => !x.P.Out) > 1 && WaitingFor() == "") { if (_together < 0) _together = now; else if (now - _together > 3000) Begin(); } else if (_l.Phase == Phase.Lobby) _together = -1;
             if (_l.Phase != _was) { _was = _l.Phase; Log.Say("host: race " + _l.Race + " is now " + _was + ", " + here.Count + " player(s) here, " + here.Count(x => x.P.Finish > 0) + " at the finish"); }
@@ -449,7 +450,7 @@ namespace W2W
         }
         /// <summary>For the log: how each guest's news got here since this was last asked. A guest who sends little has a slow game; one whose news gets lost has a bad line.</summary>
         public string How() { lock (_lock) { var r = string.Join("; ", _seats.Where(x => x.P.Id != HostId).Select(x => { var sent = x.Got > 0 ? x.Seq - x.From + 1 : 0; var s = "player " + x.P.Id + ": ping " + (int)x.P.Ping + " ms" + (x.Got > 1 ? ", sent " + sent + ", lost " + (sent - x.Got) + ", longest wait " + (int)x.Long + " ms" : ""); x.Got = 0; x.Long = 0; return s; })); return r; } }
-        Phase _was;
+        Phase _was; double _waits = -1e9;
         void Tell() { _l.Seq++; _l.Thin = Thin; if (Settled || _l.Phase == Phase.Countdown) _l.Laps = Lobby.Lap(Laps); /* never in the middle of a race */ _l.Players = _seats.Select(x => x.P).ToList(); _l.Code = Code; var o = Wire.Pack(Wire.Kind.Lobby, w => { w.Write(0ul); _l.Write(w); }); foreach (var x in _seats) Send(o, x); }
         /// <summary>The host closes the race: the others needn't wait for it to come back.</summary>
         public void Goodbye() { if (_stop) return; var hand = Handing; lock (_lock) for (int i = 0; i < 2; i++) foreach (var x in _seats) Send(Wire.Pack(Wire.Kind.Leave, w => { w.Write(x.Nonce); w.Write((byte)(hand ? 1 : 0)); }), x.At); }
@@ -523,7 +524,7 @@ namespace W2W
             if (_again) { _again = false; _nextJoin = 0; _knock = now + 8000; } if ((now - _heard > 2000 || now < _knock) && now >= _nextJoin) { _nextJoin = now + (now < _knock ? 300 : 1000); Knock(); }
             if (now - _heard > Patience) { Error = "The connection to the host was lost."; return; }
             if (now >= _nextPing) { _nextPing = now + (_pings.Count < 8 ? 100 : 500); Send(Wire.Pack(Wire.Kind.Ping, w => { w.Write(_token); w.Write(Clock.Ms); w.Write(Ping); })); }
-            if (now >= _nextInfo) { _nextInfo = now + 200; lock (_lock) Send(Wire.Pack(Wire.Kind.Info, w => { w.Write(_token); w.Write(++_infos); w.Write(_car); w.Write(_stage); w.Write(_on); w.Write(_race); w.Write(_finish); foreach (var f in _splits) w.Write(f); w.Write(_hurt); w.Write(_home); w.Write(_has); w.Write(_of); w.Write(_who); w.Write((byte)(_near ? 1 : 0)); })); }
+            if (now >= _nextInfo) { _nextInfo = now + 200; lock (_lock) Send(Wire.Pack(Wire.Kind.Info, w => { w.Write(_token); w.Write(++_infos); w.Write(!_on && _pick != "" ? _pick : _car); w.Write(_stage); w.Write(_on); w.Write(_race); w.Write(_finish); foreach (var f in _splits) w.Write(f); w.Write(_hurt); w.Write(_home); w.Write(_has); w.Write(_of); w.Write(_who); w.Write((byte)(_near ? 1 : 0)); })); }
         }
         void Take(byte[] b)
         {
@@ -559,6 +560,8 @@ namespace W2W
         public void Move(State s) { if (!Connected || !_synced) return; lock (_lock) { s.T += Slide(); s.Seq = ++_seq; } if (s.Sane()) { Told++; Send(Wire.Pack(Wire.Kind.State, w => { w.Write(_token); s.Write(w); })); } }
         /// <summary>Is the stage the host has picked in this game? What: see Player.Has.</summary>
         public void Have(int what, string stage, bool near = false) { lock (_lock) { _near = near && what == Player.Lacks; _has = (byte)(what >= 0 && what <= Player.Doubt ? what : 0); _of = Text.Sum(stage); } } byte _has; ushort _of; bool _near;
+        /// <summary>The car chosen in the menu. Said in place of the car while this player is not on the stage; who has an older build just says nothing there.</summary>
+        public void Pick(string car) { lock (_lock) _pick = Text.Id(car); } string _pick = "";
         public void Tell(string car, string stage, bool on, uint race, double finish, float[] splits = null, byte[] damage = null, bool home = false) { lock (_lock) { _hurt = damage != null && damage.Length == Player.Hurt ? damage : new byte[Player.Hurt]; _home = home; _splits = splits != null && splits.Length == Player.Sectors ? splits : Player.NoSplits(); _car = Text.Id(car); _stage = Text.Id(stage); _on = on; _race = race; _finish = finish; } }
         public void Begin() { uint race; lock (_lock) race = Lobby.Race; if (Connected) for (int i = 0; i < 3; i++) Send(Wire.Pack(Wire.Kind.Begin, w => { w.Write(_token); w.Write(race); })); } // three times: the host only takes the first
         public Dictionary<int, State> Cars() { lock (_lock) return new Dictionary<int, State>(_cars); }

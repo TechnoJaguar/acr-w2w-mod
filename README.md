@@ -2,9 +2,9 @@
 
 Wheel to wheel for Assetto Corsa Rally: up to 6 of you on the same stage at the same time, seeing each other's real cars. No server to rent and no port to open: one of you hosts, the others type a code. Unofficial fan tool. No game file is changed.
 
-This is a fork of [ACR W2W by KnedlOF](https://github.com/KnedlOF/ACR_W2W_muliplayer), who made the mod. It starts from version 0.9.3 and is now at **0.10.0 RC4**, a test version that has been raced in the game, including on the modded stage Vence Carros.
+This is a fork of [ACR W2W by KnedlOF](https://github.com/KnedlOF/ACR_W2W_muliplayer), who made the mod. It starts from version 0.9.3 and is now at **0.10.0 RC5**, a test version. Not every new part of it has been tried in a race yet.
 
-**[Download 0.10.0 RC4](../../releases/tag/v0.10.0-rc.4)** (test version) or see [what's new](#whats-new-since-093)
+**[Download 0.10.0 RC5](../../releases/tag/v0.10.0-rc.5)** (test version) or see [what's new](#whats-new-since-093)
 
 The original author's channels:
 
@@ -43,6 +43,14 @@ What the game doesn't allow is a second driver at the pedals. So the others' car
 - Nobody can pose as the host to start or stop a race, and a race changes hands only when its host hands it over or is really gone.
 - Who was removed stays out, also after a new code or under a new host.
 
+**New in RC5**
+- **Choose the cars together.** As soon as the host has picked the stage, everybody goes to the car page, picks at the same time and sees what the others take. You can change your car until the host starts. How the mod reads your choice from the game is not tried yet: if it can't, the others see your car on the stage, as before.
+- **Laps on maps from mods that go round without saying so.** The host sets them before the first drive, and they count if the road goes round.
+- **No more false "another version of this stage"** for a map from a mod whose length was measured a little differently on another PC: up to 50 m is the same map.
+- **Triple screens:** the list with everybody's place, gap and ping is on the middle monitor, and so are the list of chosen cars and the host's list for removing a player. On a single screen nothing moves.
+- The **REMOVE** button can be read on HDR screens.
+- The host's log says who has finished, in what time, and whom the results are waiting for.
+
 **New in RC4**
 - **It starts after a download with a browser.** Windows marks such files, and RC3 then didn't start its network part and gave no reason. If the network part doesn't start, the Wheel to Wheel page now says why.
 - **Stages from mods.** When a player lacks the host's stage, the page tells whether it has to be installed or whether the game only has to be started again, and the host sees it too.
@@ -56,13 +64,14 @@ What the game doesn't allow is a second driver at the pedals. So the others' car
 
 ### Tried so far, and not yet
 
-- RC3 has been raced over the internet by three players. RC4 has been raced too, including on Vence Carros, a modded stage of 14 km. Not every new part of it has been tried. It passes all 316 of its checks on Windows, and test players on RC3 and RC4 have joined each other outside the game.
+- RC4 has been raced over the internet, also on a map from a mod. RC5 has been in use on one PC so far, with no frame rate problems reported. It passes all 321 of its checks on Windows, and test players on RC4 and RC5 have joined each other outside the game.
+- Not confirmed in the game yet: choosing the cars together, where the lists are on triple screens, the REMOVE button on HDR screens, and laps on maps from mods that go round without saying so.
 - Six players: how fast the game runs with five other cars around you has not been measured.
 - A real race with the packets passed on has not been driven yet.
 
 ### Known limits
 
-- RC4 is made to race with RC3 too. It can't play with 0.9.3, RC1 or RC2.
+- RC5 is made to race with RC4 and RC3 too. On a map that goes round without saying so everybody needs RC5, or older versions finish somewhere else. It can't play with 0.9.3, RC1 or RC2.
 - A race joined by address instead of by code can't be carried on by another player when the host leaves.
 - Now and then the game itself puts a car back, also near the start or at speed near the edge of the road. What sets it off is not known yet; the log says when it happens.
 - The race's packets are not encrypted, and the two IDs the service uses for bans are only what the mod itself reports.
@@ -83,7 +92,7 @@ No other player's name is sent, and none from a private race. Who takes over a p
 
 ## Install (everybody)
 
-Download [ACR_W2W_RC4.zip](../../releases/download/v0.10.0-rc.4/ACR_W2W_RC4.zip), close the game, then pick one way:
+Download [ACR_W2W_RC5.zip](../../releases/download/v0.10.0-rc.5/ACR_W2W_RC5.zip), close the game, then pick one way:
 
 **With the installer:** unpack the zip anywhere and double-click `Install.bat`. It finds the game through Steam, adds the mod loader (UE4SS) if you have none, and leaves your other mods alone. If Windows warns about it, choose **More info > Run anyway**.
 
@@ -117,7 +126,7 @@ The host can also set, with the mouse or with the arrow keys and Enter:
 - **Seconds between cars:** a slider. Start one after another. Everybody's time counts from their own start.
 - **Start by itself:** turn it off to start with F9 when you like.
 - **Dust clouds behind cars**, for everybody: **FULL** as in the game, or **LESS**, which takes away the cloud of snow or dust that hangs behind the others, so you see past them. In the replay your own car has none either. Flying snow and stones stay.
-- **Laps**, 1 to 20, on every stage that goes round, such as Livigno, also on circuits from mods. Pick the stage in the game first, then set the laps on the Wheel to Wheel page; they can't be changed while you are on the stage. Everybody starts on the grid before the line, not in the pits. The race ends at the line after the last lap: stop anywhere, there is no marshal. Who cuts a corner is found again where they come back to the road; who leaves out half a lap has to drive it again.
+- **Laps**, 1 to 20, on every stage that goes round, such as Livigno, also on circuits from mods. A map from a mod that doesn't say whether it goes round has them too: they count if its road does. Pick the stage in the game first, then set the laps on the Wheel to Wheel page; they can't be changed while you are on the stage. Everybody starts on the grid before the line, not in the pits. The race ends at the line after the last lap: stop anywhere, there is no marshal. Who cuts a corner is found again where they come back to the road; who leaves out half a lap has to drive it again.
 
 Everybody starts every race with a whole car, also after a restart.
 

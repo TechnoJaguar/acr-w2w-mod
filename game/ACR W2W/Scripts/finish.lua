@@ -26,7 +26,7 @@ end
 local CARS = { AlfaRomeoGiuliaGTAJunior1300 = "Alfa Romeo Giulia GTA 1300 Junior", AlpineA110 = "Alpine A110", AudiQuattroGr4 = "Audi Quattro Gr.4", CitroenXsaraWRC = "Citroën Xsara WRC", Fiat124Abarth = "Fiat 124 Abarth", Fiat131Abarth = "Fiat 131 Abarth",
     HyundaiI20NRally2 = "Hyundai i20 N Rally2", LanciaDeltaHFIntegraleEvo = "Lancia Delta HF Integrale Evo", LanciaDeltaS4Evo2GroupS = "Lancia Delta S4 Evo 2", LanciaDeltaS4GroupB = "Lancia Delta S4", LanciaFulviaCoupeHF = "Lancia Fulvia Coupé HF", LanciaRally037Evo2 = "Lancia Rally 037 Evo 2",
     LanciaStratosHF = "Lancia Stratos HF", MiniCooperS1275 = "Mini Cooper S 1275", Peugeot206WRC = "Peugeot 206 WRC", Peugeot208Rally4 = "Peugeot 208 Rally4", Peugeot306IIMaxi = "Peugeot 306 Maxi", SkodaFabiaRSRally2 = "Škoda Fabia RS Rally2", SubaruImprezaS3 = "Subaru Impreza S3", VWPoloGTIR5 = "VW Polo GTI R5" }
-local function car_name(id) local n = (id or ""):match("([^/]+)$") or ""; return CARS[n] or n:gsub("(%l)(%u)", "%1 %2"):gsub("_", " ") end
+local function car_name(id) local n = (id or ""):match("([^/]+)$") or ""; return CARS[n] or n:gsub("(%l)(%u)", "%1 %2"):gsub("_", " ") end; finish.car_name = car_name -- cars.lua names the cars the same way
 local function clock(s) local ms = math.floor(s * 1000 + 0.5); return string.format("%02d:%02d.%03d", ms // 60000, ms // 1000 % 60, ms % 1000) end
 local function part(t, k) if not t[k] or t[k] <= 0 then return end; if k == 1 then return t[1] end; return t[k - 1] and t[k - 1] > 0 and t[k] - t[k - 1] or nil end
 local SHUT = 670; local WIDE, LEFT, TOP, HIGH, MOST = 1740, -870, 230, 56, 6 -- as wide as the game's own table; as many rows as there may ever be players: six of them and their sectors still fit the screen

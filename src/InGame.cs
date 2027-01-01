@@ -10,7 +10,7 @@ using System.Text;
 using System.Threading;
 
 [assembly: System.Reflection.AssemblyTitle("ACR W2W")]
-[assembly: System.Reflection.AssemblyVersion("0.10.0.4")]
+[assembly: System.Reflection.AssemblyVersion("0.10.0.5")]
 
 namespace W2W
 {
@@ -87,7 +87,7 @@ namespace W2W
     public static class Update
     {
         /// <summary>This version. version.txt says the same, and the two change together.</summary>
-        public const string Mine = "0.10.0-rc.4", Repo = "TechnoJaguar/acr-w2w-mod";
+        public const string Mine = "0.10.0-rc.5", Repo = "TechnoJaguar/acr-w2w-mod";
         /// <summary>Where a version is downloaded. Made here, from a version that was read as numbers: nothing in the file can lead anywhere else.</summary>
         public static string Page(string version) { return "https://github.com/" + Repo + "/releases/tag/v" + version; }
         /// <summary>Shows a page in the player's own browser.</summary>
@@ -304,6 +304,7 @@ namespace W2W
                 case "up": if (v != null) v.Up(n); break;
                 case "place": { int to; if (v != null && int.TryParse(at(2), out to)) v.Place(n, to); } break;
                 case "stage": if (v != null) { int m; int.TryParse(at(4), out m); v.Pick(at(1), at(2), at(3), m); _round = at(5) == "1"; } break;
+                case "car": if (_s != null) _s.Client.Pick(at(1)); break; // the car chosen in the menu, for the others to see
                 case "have": if (_s != null) _s.Client.Have(n == 5 ? Player.Lacks : n, at(2), n == 5); break; // is the host's stage in this game
                 case "level": Levels.Ask(at(1)); break; // is this level installed? The answer comes in ui.txt
                 case "go": if (v != null) v.Go(at(1) != "0"); break; // the host is on the way to the stage
@@ -420,7 +421,7 @@ namespace W2W
             if (s != null)
             {
                 var l = s.Client.Now(); var v = s.Server; t.Append("note|" + One(l.Phase == Phase.Lobby || s.Client.Lost ? s.Note() : l.Phase == Phase.Results ? "Finished" : "A race is on") + "\n"); if (v != null) t.Append("code|" + v.Code + "\nat|" + _at + "\nauto|" + (v.Auto ? 1 : 0) + "\ngap|" + (int)v.Gap + "\norder|" + v.Order + "\npub|" + (_public ? v.Public : "") + "\nport|" + v.Port + "\nbots|" + _bots + "\n" + (_ht != null && _ht.Error == "" ? "easy|1\nlist|" + _list + "\n" : "")); var h = _ht; if (h != null && h.Error != "" && _said == "") _said = h.Error;
-                foreach (var p in l.Players.OrderBy(p => p.Slot)) t.Append("p|" + One(p.Name) + "|" + (int)(Math.Round(p.Ping / 5) * 5) + "|" + (p.OnStage ? One(p.Stage) : "") + "|" + (p.Id == s.Client.Id ? 1 : 0) + "|" + p.Id + "|" + (p.Near ? 5 : p.Has) + "\n"); if (l.Stage != "") t.Append("stage|" + l.Stage + "\ntitle|" + One(l.Title) + "\nmetres|" + l.Metres + "\n"); if (l.Weather != "") t.Append("weather|" + l.Weather + "\n"); if (l.Seq != 0) t.Append("ready|" + (l.Ready ? 1 : 0) + "\nthin|" + (l.Thin ? 1 : 0) + "\nlaps|" + l.Laps + "\n");
+                foreach (var p in l.Players.OrderBy(p => p.Slot)) t.Append("p|" + One(p.Name) + "|" + (int)(Math.Round(p.Ping / 5) * 5) + "|" + (p.OnStage ? One(p.Stage) : "") + "|" + (p.Id == s.Client.Id ? 1 : 0) + "|" + p.Id + "|" + (p.Near ? 5 : p.Has) + "\n" + (p.Car != "" ? "pc|" + p.Id + "|" + One(p.Car) + "\n" : "")); if (l.Stage != "") t.Append("stage|" + l.Stage + "\ntitle|" + One(l.Title) + "\nmetres|" + l.Metres + "\n"); if (l.Weather != "") t.Append("weather|" + l.Weather + "\n"); if (l.Seq != 0) t.Append("ready|" + (l.Ready ? 1 : 0) + "\nthin|" + (l.Thin ? 1 : 0) + "\nlaps|" + l.Laps + "\n");
             }
             else t.Append(_races);
             if (_said != _logged) { _logged = _said; if (_said != "") Log.Say("the page says: " + _said); }
