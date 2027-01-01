@@ -1,6 +1,6 @@
 -- The host removes a player, from the game's pause menu: a short list at the left, and one key for each player. The key twice within a few seconds,
 -- so that nobody goes by a slip of the finger. Whoever is removed can't come back to this race; the library sees to that.
-local K = { KEYS = { "F5", "F6", "F7", "F8", "F10" }, SURE = 4, st = {} }
+local K = { KEYS = { "F5", "F6", "F7", "F8", "F10", "F1", "F2", "F3", "F4" }, SURE = 4, st = {} }
 local function ok(o) return o ~= nil and o:IsValid() end
 
 -- What to show, and whom to remove. Kept apart from the game so that it can be tested. cars: the other players, each with id and name;

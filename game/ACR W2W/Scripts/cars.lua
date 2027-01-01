@@ -36,7 +36,7 @@ function C.read(g, log, now)
 end
 
 local RED, WHITE, GREY, DARK, AMBER = { 0.72, 0.01, 0.01 }, { 1, 1, 1 }, { 0.5, 0.5, 0.5 }, { 0.01, 0.01, 0.015 }, { 1, 0.4, 0.02 }
-local ROWS, WIDE = 6, 460
+local ROWS, WIDE = 10, 460
 local function build(t)
     local w = t.make("UserWidget", t.instance()); w.WidgetTree = t.make("WidgetTree", w); local tree = w.WidgetTree; local page = t.make("CanvasPanel", tree); tree.RootWidget = page; local font = StaticFindObject(t.font); local h = { w = w, text = {}, was = {} }
     local mid; mid, h.fit = require("screen").layer(t.make, tree, page); local function place(x, y, wide, high, child) local s = mid:AddChildToCanvas(child); s:SetAnchors({ Minimum = { X = 1, Y = 0 }, Maximum = { X = 1, Y = 0 } }); s:SetPosition({ X = x, Y = y }); s:SetSize({ X = wide, Y = high }); return s end

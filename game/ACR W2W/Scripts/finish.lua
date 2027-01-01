@@ -29,27 +29,31 @@ local CARS = { AlfaRomeoGiuliaGTAJunior1300 = "Alfa Romeo Giulia GTA 1300 Junior
 local function car_name(id) local n = (id or ""):match("([^/]+)$") or ""; return CARS[n] or n:gsub("(%l)(%u)", "%1 %2"):gsub("_", " ") end; finish.car_name = car_name -- cars.lua names the cars the same way
 local function clock(s) local ms = math.floor(s * 1000 + 0.5); return string.format("%02d:%02d.%03d", ms // 60000, ms // 1000 % 60, ms % 1000) end
 local function part(t, k) if not t[k] or t[k] <= 0 then return end; if k == 1 then return t[1] end; return t[k - 1] and t[k - 1] > 0 and t[k] - t[k - 1] or nil end
-local SHUT = 670; local WIDE, LEFT, TOP, HIGH, MOST = 1740, -870, 230, 56, 6 -- as wide as the game's own table; as many rows as there may ever be players: six of them and their sectors still fit the screen
+local SHUT = 670; local WIDE, LEFT, TOP, HIGH, MOST = 1740, -870, 230, 56, 10 -- as wide as the game's own table; as many rows as there may ever be players. Six of them and their sectors fit the screen, with more the page gets smaller
 local page
+function finish.size(rows) local y = TOP + rows * HIGH * 2 + 130; return math.min(1, 1060 / y), y end -- how much smaller the page has to be, and where it ends: the screen is 1080 high in its measures
 local function make(class, outer) return StaticConstructObject(StaticFindObject("/Script/UMG." .. class), outer) end
 local function widget(pc, name) local p = BOARDS .. name .. "." .. name .. "_C"; local c = StaticFindObject(p); if not ok(c) then LoadAsset(p); c = StaticFindObject(p) end; if not ok(c) then error("no " .. name, 0) end; local w = StaticFindObject("/Script/UMG.Default__WidgetBlueprintLibrary"):Create(pc, c, pc); if not ok(w) then error("can't make " .. name, 0) end; return w end
 local function show_it(o, on) if ok(o) then o:SetVisibility(on and 3 or 1) end end
 local function build(pc)
     local w = make("UserWidget", U.GetGameInstance()); w.WidgetTree = make("WidgetTree", w); local tree = w.WidgetTree; local root = make("CanvasPanel", tree); tree.RootWidget = root; local font = StaticFindObject(FONT)
-    local p = { w = w, rows = {}, parts = {}, was = {}, slots = {}, text = {} }
+    local p = { w = w, root = root, k = 1, rows = {}, parts = {}, was = {}, slots = {}, text = {} }
     local function place(child, x, y, wide, high) local s = root:AddChildToCanvas(child); s:SetAnchors({ Minimum = { X = 0.5, Y = 0 }, Maximum = { X = 0.5, Y = 0 } }); s:SetPosition({ X = x, Y = y }); s:SetSize({ X = wide, Y = high }); return s end
     local function box(x, y, wide, high, c, a) local b = make("Border", tree); b:SetBrushColor(rgb(c, a)); return place(b, x, y, wide, high) end
     local function text(name, x, y, wide, size, c, just) local t = make("TextBlock", tree); if ok(font) then t.Font.FontObject = font end; t.Font.Size = size; t:SetJustification(just); t:SetColorAndOpacity({ SpecifiedColor = rgb(c), ColorUseRule = 0 }); p.text[name] = t; p.slots[name] = place(t, x, y, wide, size * 2) end
     p.slots.back = box(LEFT - 40, TOP - 110, WIDE + 80, 200, DARK, 0.93); box(LEFT - 40, TOP - 110, WIDE + 80, 4, RED, 1)
     text("title", LEFT, TOP - 96, 700, 30, WHITE, 0); text("stage", LEFT + WIDE - 1120, TOP - 86, 900, 18, GREY, 2); text("under", LEFT, TOP, WIDE, 18, GREY, 0)
     p.head = widget(pc, "WB_PostRaceOverallHeader"); place(p.head, LEFT, TOP - 40, WIDE, 40); p.head2 = widget(pc, "WB_PostRaceLeaderboarSectorsHeader"); p.slots.head2 = place(p.head2, LEFT, TOP, WIDE, 40)
-    for i = 1, MOST do p.rows[i] = widget(pc, "WB_PostRaceSingleEventOverallRow"); place(p.rows[i], LEFT, TOP + (i - 1) * HIGH, WIDE, HIGH - 4); p.parts[i] = widget(pc, "WB_PostRaceSingleEventSectorsRow"); p.slots["part" .. i] = place(p.parts[i], LEFT, TOP, WIDE, HIGH - 4) end
-    for _, r in ipairs(p.rows) do for _, k in ipairs({ "pilotFlag", "CoDriverHorizontalBox", "PenaltyIcon", "PositionImage", "Separator" }) do pcall(function() r[k]:SetVisibility(1) end) end end
-    for _, r in ipairs(p.parts) do for _, k in ipairs({ "pilotFlag", "CoDriverHorizontalBox", "Separator" }) do pcall(function() r[k]:SetVisibility(1) end) end end
-    local tops, subs, all = { p.head }, { p.head2 }, { p.head, p.head2 }; for i = 1, MOST do tops[#tops + 1] = p.rows[i]; subs[#subs + 1] = p.parts[i]; all[#all + 1] = p.rows[i]; all[#all + 1] = p.parts[i] end -- every row, the fifth and sixth too
-    for _, t in ipairs(tops) do for _, k in ipairs({ "CategoryTextBlock", "PenaltyTextBlock", "PositionImage" }) do pcall(function() show_it(t[k], false) end) end end -- nothing to say in these columns
-    for _, t in ipairs(subs) do for k = 1, 6 do pcall(function() local o = t["Sector" .. k]; show_it(o, true); show_it(o:GetParent(), true) end) end end
-    for _, t in ipairs(all) do t:SetClipping(1) end -- the game's coloured bars are longer than its table
+    local function trim(top, sub)
+        for _, k in ipairs({ "CategoryTextBlock", "PenaltyTextBlock", "PositionImage" }) do pcall(function() show_it(top[k], false) end) end -- nothing to say in these columns
+        for k = 1, 6 do pcall(function() local o = sub["Sector" .. k]; show_it(o, true); show_it(o:GetParent(), true) end) end; top:SetClipping(1); sub:SetClipping(1) -- the game's coloured bars are longer than its table
+    end
+    trim(p.head, p.head2)
+    function p.need(n) -- a row is only made when there is a player for it: the more the page has to make at once, the longer the picture stands still
+        for i = #p.rows + 1, math.min(n, MOST) do local r, s = widget(pc, "WB_PostRaceSingleEventOverallRow"), widget(pc, "WB_PostRaceSingleEventSectorsRow"); place(r, LEFT, TOP + (i - 1) * HIGH, WIDE, HIGH - 4); p.slots["part" .. i] = place(s, LEFT, TOP, WIDE, HIGH - 4)
+            for _, k in ipairs({ "pilotFlag", "CoDriverHorizontalBox", "PenaltyIcon", "PositionImage", "Separator" }) do pcall(function() r[k]:SetVisibility(1) end) end
+            for _, k in ipairs({ "pilotFlag", "CoDriverHorizontalBox", "Separator" }) do pcall(function() s[k]:SetVisibility(1) end) end; trim(r, s); p.rows[i] = r; p.parts[i] = s end
+    end
     p.shut = make("Button", tree); pcall(function() p.shut.IsFocusable = false end); --[[ a click must not take the keyboard away from the game ]] p.shut:SetBackgroundColor(rgb(RED, 0.9)); place(p.shut, SHUT, TOP - 96, 200, 36); text("shut", SHUT, TOP - 88, 200, 13, WHITE, 1); p.text.shut:SetText(FText("CLOSE    Enter / B")); p.text.shut:SetVisibility(3) -- the text lets the click through to the button
     w:AddToViewport(5); w:SetVisibility(0); return p
 end
@@ -61,7 +65,7 @@ end
 local function clicked(pc) -- on the button itself, or, where the game keeps the mouse to itself, the left button while the mouse is over where CLOSE stands
     if not page or page.hidden or not ok(page.shut) then return false end; if page.shut:IsPressed() then return true end
     local hit = false; pcall(function() if not pc:IsInputKeyDown({ KeyName = FName("LeftMouseButton") }) then return end; layout = layout or StaticFindObject("/Script/UMG.Default__WidgetLayoutLibrary"); local m, size, scale = layout:GetMousePositionOnViewport(pc), layout:GetViewportSize(pc), layout:GetViewportScale(pc)
-        local x, y = m.X - size.X / scale / 2, m.Y; hit = x >= SHUT and x <= SHUT + 200 and y >= TOP - 96 and y <= TOP - 60 end); return hit
+        local x, y = (m.X - size.X / scale / 2) / page.k, m.Y / page.k; hit = x >= SHUT and x <= SHUT + 200 and y >= TOP - 96 and y <= TOP - 60 end); return hit
 end
 function finish.pressed(pc)
     local down = clicked(pc); if not down then for _, k in ipairs({ "Enter", "Gamepad_FaceButton_Right" }) do local good, d = pcall(function() return pc:IsInputKeyDown({ KeyName = FName(k) }) end); down = down or good and d end end
@@ -86,10 +90,10 @@ end
 -- rows, best first: { name, car, fin = ms or -1, splits, me, s = nil if not here any more }. sectors: how many the stage has
 function finish.show(pc, rows, sectors, stage, under, names)
     if page and not ok(page.w) then page = nil end; if not page then page = build(pc) end; if page.hidden then page.hidden = nil; page.w:SetVisibility(0) end; if not page.open then page.open = true; game_info(false); page.stage = stage_name(stage) end
-    if page.count ~= #rows then page.count = #rows; local y = TOP + #rows * HIGH + 66; page.slots.head2:SetPosition({ X = LEFT, Y = y - 40 }); for i = 1, MOST do page.slots["part" .. i]:SetPosition({ X = LEFT, Y = y + (i - 1) * HIGH }) end; y = y + #rows * HIGH + 14; page.slots.under:SetPosition({ X = LEFT, Y = y }); page.slots.back:SetSize({ X = WIDE + 80, Y = y + 50 - (TOP - 110) }) end
+    if page.count ~= #rows then page.need(#rows); page.count = #rows; page.k = finish.size(#rows); page.root:SetRenderTransformPivot({ X = 0.5, Y = 0 }); page.root:SetRenderScale({ X = page.k, Y = page.k }); local y = TOP + #rows * HIGH + 66; page.slots.head2:SetPosition({ X = LEFT, Y = y - 40 }); for i = 1, #page.rows do page.slots["part" .. i]:SetPosition({ X = LEFT, Y = y + (i - 1) * HIGH }) end; y = y + #rows * HIGH + 14; page.slots.under:SetPosition({ X = LEFT, Y = y }); page.slots.back:SetSize({ X = WIDE + 80, Y = y + 50 - (TOP - 110) }) end
     put("title", page.text.title, "RESULTS"); put("stage", page.text.stage, page.stage); put("under", page.text.under, under or "")
     local best = {}; for k = 1, sectors do for _, r in ipairs(rows) do local t = part(r.splits, k); if t and (not best[k] or t < best[k]) then best[k] = t end end end
-    for i = 1, MOST do local r, a, b = rows[i], page.rows[i], page.parts[i]; seen("a" .. i, a, r ~= nil); seen("b" .. i, b, r ~= nil); if r then
+    for i = 1, #page.rows do local r, a, b = rows[i], page.rows[i], page.parts[i]; seen("a" .. i, a, r ~= nil); seen("b" .. i, b, r ~= nil); if r then
             local c = r.me and AMBER or WHITE; local time = r.fin >= 0 and clock(r.fin / 1000) or r.s and "driving" or "not here"; local tc = r.fin >= 0 and WHITE or GREY; local place = r.fin >= 0 and tostring(i) or "-"
             put("p" .. i, a.PositionTextBlock, place, c); put("q" .. i, a.OverallPositionTextBlock, ""); put("n" .. i, a.DriverNameTextBlock, r.name, c); put("c" .. i, a.CarModelTextBlock, car_name(r.car));
             put("t" .. i, a.TimeTextBlock, time, tc); put("d" .. i, a.TimeDifferenceTextBlock, i > 1 and r.fin >= 0 and rows[1].fin >= 0 and string.format("+%.3f", (r.fin - rows[1].fin) / 1000) or "", GREY)

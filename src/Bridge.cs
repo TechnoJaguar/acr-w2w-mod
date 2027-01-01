@@ -26,7 +26,7 @@ namespace W2W
 
     public class Bridge : IDisposable
     {
-        public const int OutSize = 352, InSize = 2048; readonly FileStream _out, _in; readonly byte[] _b = new byte[OutSize]; uint _seen, _seq;
+        public const int OutSize = 352, InSize = 3072; readonly FileStream _out, _in; readonly byte[] _b = new byte[OutSize]; uint _seen, _seq;
         readonly GameClock _clock = new GameClock(); double _last = -1e9; public readonly string Dir;
         public Bridge(string dir)
         {
@@ -84,19 +84,19 @@ namespace W2W
     /// <summary>A test driver: another player over a real connection, only without a person. It keeps to its own side of the road.</summary>
     public class Bot : IDisposable
     {
-        readonly Client _c; readonly System.Threading.Thread _t; volatile bool _stop; readonly Func<FromGame> _game; readonly Func<string, Road> _road; readonly double _pace, _lane; readonly int _n; readonly string _car; readonly bool _echo;
+        readonly Client _c; readonly System.Threading.Thread _t; volatile bool _stop; readonly Func<FromGame> _game; readonly Func<string, Road> _road; readonly double _pace, _lane; readonly int _n, _all; /* which of the three kinds of driver, and which of all */ readonly string _car; readonly bool _echo;
         public Client Client { get { return _c; } }
         public Bot(System.Net.IPEndPoint host, string code, int n, Line line, Func<FromGame> game, Func<string, Road> road, bool echo = false)
         {
-            _n = n % 3; _lane = new[] { -130.0, 130.0, 0.0 }[_n]; _game = game; _road = road; _pace = new[] { 1.0, 0.93, 1.07 }[n % 3]; _car = new[] { "SkodaFabiaRSRally2/SkodaFabiaRSRally2", "LanciaDeltaS4Evo2GroupS/LanciaDeltaS4Evo2GroupS", "SubaruImprezaS3/SubaruImprezaS3" }[n % 3];
+            _all = n; _n = n % 3; _lane = new[] { -130.0, 130.0, 0.0 }[_n]; _game = game; _road = road; _pace = new[] { 1.0, 0.93, 1.07 }[n % 3]; _car = new[] { "SkodaFabiaRSRally2/SkodaFabiaRSRally2", "LanciaDeltaS4Evo2GroupS/LanciaDeltaS4Evo2GroupS", "SubaruImprezaS3/SubaruImprezaS3" }[n % 3];
             _echo = echo; _c = new Client(host, code, "Test driver " + (n + 1), true, line); if (echo) _t = Safe.Thread(Echo); else _t = Safe.Thread(Run);
         }
-        /// <summary>Where a grid place is on the road, in cm along it, and how far to the side. The same sums as in the game's part.</summary>
-        public static double[] Grid(Road r, int slot) { return new[] { Math.Max(500, r.Line - 1200 - slot * 900.0), slot % 2 == 0 ? -90.0 : 90.0 }; }
-        /// <summary>Drives what the host drove 2, 4 or 6 seconds ago, picture by picture, in the same car: real motion, to see how it looks from outside.</summary>
+        /// <summary>Where a grid place is on the road, in cm along it, and how far to the side. The same sums as in the game's part: 9 m from one to the next, less where the road before the line is too short for so many cars.</summary>
+        public static double[] Grid(Road r, int slot, int cars) { return new[] { Math.Max(500, r.Line - 1200 - slot * Math.Max(250, Math.Min(900, (r.Line - 1700) / Math.Max(1, cars - 1)))), slot % 2 == 0 ? -90.0 : 90.0 }; }
+        /// <summary>Drives what the host drove 2, 4, 6 and so on seconds ago, picture by picture, in the same car: real motion, to see how it looks from outside.</summary>
         void Echo()
         {
-            var late = 2000.0 * (_n + 1); var q = new Queue<FromGame>(); uint seen = 0; double heard = Clock.Ms;
+            var late = 2000.0 * (_all + 1); var q = new Queue<FromGame>(); uint seen = 0; double heard = Clock.Ms;
             while (!_stop)
             {
                 System.Threading.Thread.Sleep(2); var now = Clock.Ms; var g = _game(); if (g != null && g.Seq != seen) { seen = g.Seq; q.Enqueue(g); }
@@ -114,11 +114,11 @@ namespace W2W
             while (!_stop)
             {
                 System.Threading.Thread.Sleep(16); var now = Clock.Ms; var dt = Math.Min(0.05, (now - last) / 1000); last = now; if (dt <= 0) continue; var g = _game(); bool on = g != null && g.OnStage && g.Stage != "";
-                if (on && (road == null || g.Stage != stage)) { road = _road(g.Stage); stage = g.Stage; if (road != null) { s = road.Line + 1500 + _n * 900; side = _lane; v = 0; contact.Calm(now / 1000); } } if (!on) road = null;
+                if (on && (road == null || g.Stage != stage)) { road = _road(g.Stage); stage = g.Stage; if (road != null) { s = road.Line + 1500 + _all * 900; side = _lane; v = 0; contact.Calm(now / 1000); } } if (!on) road = null;
                 var l = _c.Now(); var me = l.Of(_c.Id); if (road == null || me == null) { _c.Tell(_car, stage, false, l.Race, -1); continue; }
                 if (l.Phase == Phase.Countdown && now > again) { again = now + 400; road = _road(stage) ?? road; } // a circuit is as long as the host has given it laps, and the game lays it out anew a moment after the race is called
-                if (l.Race != race) { race = l.Race; road = _road(stage) ?? road; fin = -1; splits = Player.NoSplits(); var p = Grid(road, me.Slot); s = p[0]; side = p[1]; v = 0; yaw0 = 0; drift = 0; spin = 0; tilt = 0; contact.Calm(now / 1000); }
-                double go = l.Go + me.Slot * l.Gap * 1000, h = _c.HostNow, want = 0, end = 6000 - _n * 900;
+                if (l.Race != race) { race = l.Race; road = _road(stage) ?? road; fin = -1; splits = Player.NoSplits(); var p = Grid(road, me.Slot, l.Players.Count); s = p[0]; side = p[1]; v = 0; yaw0 = 0; drift = 0; spin = 0; tilt = 0; contact.Calm(now / 1000); }
+                double go = l.Go + me.Slot * l.Gap * 1000, h = _c.HostNow, want = 0, end = 6000 - _all * 600;
                 if (l.Phase != Phase.Lobby && h >= go + 350 && s < road.Finish + end) { want = 3300 * _pace; for (double a = 0; a < 9000; a += 500) { var b = road.Bend(s + a); if (b > 1e-6) want = Math.Min(want, Math.Sqrt(Math.Pow(Math.Sqrt(620 * _pace / b), 2) + 2 * 500 * a)); } }
                 foreach (var o_ in _c.Cars().Values) // the cars are solid: stay behind a slower one until there is room beside it
                 {

@@ -79,7 +79,7 @@ namespace W2W
         bool Agree(Pair k, int id, Body a, double now, bool calm)
         {
             var s = k.Last; var judge = Me < id; double dx = 0, dy = 0; k.Hits.RemoveAll(h => now - h.T > 1.5 || now < h.T - 1); k.Asks.RemoveAll(h => now - h.T > 1.5 || now < h.T - 1); k.Small.RemoveAll(h => now - h[0] > 1 || now < h[0] - 1);
-            var w = State.Hits(s.Touch, 0, 0); k.Theirs = Me >= 0 && Me < 8 && (w[0] >> Me & 1) == 1;
+            var w = State.Hits(s.Touch, 0, 0); k.Theirs = State.Ghost(w, Me);
             for (int i = 0; i < w[1]; i++)
             {
                 int at = 2 + i * State.TouchOne, what = w[at + 2]; if (w[at] != Me || (judge ? what != Ask : what != Yes && what != No && what != Saw)) continue; double t = s.T / 1000 - BitConverter.ToUInt16(w, at + 4) / 1000.0, x = BitConverter.ToInt16(w, at + 6) * Kg, y = BitConverter.ToInt16(w, at + 8) * Kg;
@@ -112,8 +112,8 @@ namespace W2W
         /// <summary>What the others hear of it, with this car's place at the moment `now`.</summary>
         public byte[] Touch(double now)
         {
-            int ghosts = 0; var l = new List<KeyValuePair<int, Knock>>(); foreach (var p in _pairs) { if (p.Key >= 0 && p.Key < 8 && (p.Value.Ghost && p.Value.Close || now - _calm < 0.6)) ghosts |= 1 << p.Key; foreach (var h in p.Value.Hits) if (h.N >= 0 && now - h.Said < TellFor && now >= h.T) l.Add(new KeyValuePair<int, Knock>(p.Key, h)); }
-            l.Sort((a, b) => b.Value.Said.CompareTo(a.Value.Said)); int n = Math.Min(State.TouchMost, l.Count); var r = new byte[2 + n * State.TouchOne]; r[0] = (byte)ghosts; r[1] = (byte)n;
+            int ghosts = 0; var l = new List<KeyValuePair<int, Knock>>(); foreach (var p in _pairs) { if (p.Key >= 0 && p.Key < State.Ghosts && (p.Value.Ghost && p.Value.Close || now - _calm < 0.6)) ghosts |= 1 << p.Key; foreach (var h in p.Value.Hits) if (h.N >= 0 && now - h.Said < TellFor && now >= h.T) l.Add(new KeyValuePair<int, Knock>(p.Key, h)); }
+            l.Sort((a, b) => b.Value.Said.CompareTo(a.Value.Said)); int n = Math.Min(State.TouchMost, l.Count); var r = new byte[2 + n * State.TouchOne]; r[0] = (byte)ghosts; r[1] = (byte)(ghosts >> 8 << 3 | n);
             for (int i = 0; i < n; i++) { int at = 2 + i * State.TouchOne; var h = l[i].Value; r[at] = (byte)l[i].Key; r[at + 1] = (byte)h.N; r[at + 2] = (byte)(h.What != 0 ? h.What : Me < l[i].Key ? Saw : Ask); r[at + 3] = (byte)h.Of; BitConverter.GetBytes((ushort)Clamp(Math.Floor((now - h.T) * 1000 + 0.5), 0, 65535)).CopyTo(r, at + 4); BitConverter.GetBytes((short)Clamp(Math.Floor(h.X / Kg + 0.5), -32767, 32767)).CopyTo(r, at + 6); BitConverter.GetBytes((short)Clamp(Math.Floor(h.Y / Kg + 0.5), -32767, 32767)).CopyTo(r, at + 8); }
             return r;
         }

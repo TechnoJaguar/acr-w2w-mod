@@ -333,7 +333,7 @@ namespace W2W
                     {
                         var now = Clock.Ms; if (l.Up && since < 0) { since = now; Lines++; Log.Say("line " + l.Me + " to the host stands: " + l.Way() + ", after " + (int)(now - l.Born) + " ms, the " + Lines + ". line of this race"); } if (since < 0 && now - l.Born > Patience) { why = "no way was found in " + (int)(Patience / 1000) + " s"; break; } if (since < 0 && gone != null) { why = "the service says the race is gone: " + gone; break; } // the host closed it while the way was looked for: not half a minute of waiting, and not the word about UDP
                         if (since >= 0 && !done && now - since > 5000) { done = true; s.Stop(); } // everything there was to say is said
-                        if (l.Last > 0 && now - l.Last > Quiet) { why = "nothing came from the host for " + (int)(Quiet / 1000) + " s"; break; } /* the host speaks ten times a second */ Thread.Sleep(20);
+                        if (l.Last > 0 && now - l.Last > Quiet) { why = "nothing came from the host for " + (int)(Quiet / 1000) + " s"; break; } /* the host says something at least twice a second */ Thread.Sleep(20);
                     }
                     if (l.Dead) why = since < 0 ? "no way through" : "it broke";
                 }

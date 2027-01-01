@@ -1,10 +1,10 @@
 # ACR W2W
 
-Wheel to wheel for Assetto Corsa Rally: up to 6 of you on the same stage at the same time, seeing each other's real cars. No server to rent and no port to open: one of you hosts, the others type a code. Unofficial fan tool. No game file is changed.
+Wheel to wheel for Assetto Corsa Rally: up to 10 of you on the same stage at the same time, seeing each other's real cars. No server to rent and no port to open: one of you hosts, the others type a code. Unofficial fan tool. No game file is changed.
 
-This is a fork of [ACR W2W by KnedlOF](https://github.com/KnedlOF/ACR_W2W_muliplayer), who made the mod. It starts from version 0.9.3 and is now at **0.10.0 RC5**, a test version. Not every new part of it has been tried in a race yet.
+This is a fork of [ACR W2W by KnedlOF](https://github.com/KnedlOF/ACR_W2W_muliplayer), who made the mod. It starts from version 0.9.3 and is now at **0.10.0 RC6**, a test version that has not been run in the game yet. **Everybody in a race needs RC6:** RC5 and older versions can't race with it.
 
-**[Download 0.10.0 RC5](../../releases/tag/v0.10.0-rc.5)** (test version) or see [what's new](#whats-new-since-093)
+**[Download 0.10.0 RC6](../../releases/tag/v0.10.0-rc.6)** (test version) or see [what's new](#whats-new-since-093)
 
 The original author's channels:
 
@@ -20,7 +20,7 @@ What the game doesn't allow is a second driver at the pedals. So the others' car
 - **No port forwarding.** The host gets an 8-letter code, and the code is all the others need. The PCs find each other and talk directly; where a router doesn't let them, the race's packets are passed on for them.
 - **Server browser.** A race is private unless the host makes it public. Public races are listed in the game with the host's name and joined with one click.
 - **The race goes on when the host leaves.** Another player's PC takes over, with the same clock, laps, times and places. Who drops out can come back to the same place.
-- **Up to six players** instead of four, as a trial.
+- **Up to ten players** instead of four, the host counted.
 - **Remove a player,** from the pause menu or with REMOVE beside the name on the page. **New code** asks whether the others stay or everybody goes.
 
 **On the road**
@@ -43,6 +43,13 @@ What the game doesn't allow is a second driver at the pedals. So the others' car
 - Nobody can pose as the host to start or stop a race, and a race changes hands only when its host hands it over or is really gone.
 - Who was removed stays out, also after a new code or under a new host.
 
+**New in RC6**
+- **Up to ten players,** the host counted, instead of six. The lists beside the road, in the pause menu, on the page and in the results have room for all of them.
+- **Less to send.** With ten cars the host would send 81 streams of car places. Cars more than 150 m apart now hear of each other half as often, more than 400 m apart a quarter as often, and the list of players only goes out when something in it has changed. In a test with ten players the host sent about 7 Mbit/s with all cars within 90 m and about 2 Mbit/s with 300 m from one to the next.
+- **The five nearest cars get the most work.** Further ones have their wheels moved less often and no name over them.
+- The host can add up to nine test drivers.
+- The log says how many other cars there were and how long the mod took for each picture.
+
 **New in RC5**
 - **Choose the cars together.** As soon as the host has picked the stage, everybody goes to the car page, picks at the same time and sees what the others take. You can change your car until the host starts. How the mod reads your choice from the game is not tried yet: if it can't, the others see your car on the stage, as before.
 - **Laps on maps from mods that go round without saying so.** The host sets them before the first drive, and they count if the road goes round.
@@ -64,14 +71,15 @@ What the game doesn't allow is a second driver at the pedals. So the others' car
 
 ### Tried so far, and not yet
 
-- RC4 has been raced over the internet, also on a map from a mod. RC5 has been in use on one PC so far, with no frame rate problems reported. It passes all 321 of its checks on Windows, and test players on RC4 and RC5 have joined each other outside the game.
-- Not confirmed in the game yet: choosing the cars together, where the lists are on triple screens, the REMOVE button on HDR screens, and laps on maps from mods that go round without saying so.
-- Six players: how fast the game runs with five other cars around you has not been measured.
+- RC4 has been raced over the internet, also on a map from a mod, and RC5 by three players. RC6 has **not been run in the game yet**, and ten players have not raced each other. It passes all 341 of its checks on Windows, and two test players on one PC have joined by code through the live service, directly and passed on.
+- The frame rate with nine other cars around you has not been measured. Nine whole cars cost something: race with fewer if your PC is near its limit.
+- From RC5, not confirmed in the game yet: whether the players see each other's chosen cars, where the lists are on triple screens, the REMOVE button on HDR screens, and laps on maps from mods that go round without saying so.
 - A real race with the packets passed on has not been driven yet.
 
 ### Known limits
 
-- RC5 is made to race with RC4 and RC3 too. On a map that goes round without saying so everybody needs RC5, or older versions finish somewhere else. It can't play with 0.9.3, RC1 or RC2.
+- **Everybody in a race needs RC6.** RC5 and older versions can't join it, and RC6 can't join theirs.
+- The host needs a good upload: about 7 Mbit/s for ten cars close together.
 - A race joined by address instead of by code can't be carried on by another player when the host leaves.
 - Now and then the game itself puts a car back, also near the start or at speed near the edge of the road. What sets it off is not known yet; the log says when it happens.
 - The race's packets are not encrypted, and the two IDs the service uses for bans are only what the mod itself reports.
@@ -92,7 +100,7 @@ No other player's name is sent, and none from a private race. Who takes over a p
 
 ## Install (everybody)
 
-Download [ACR_W2W_RC5.zip](../../releases/download/v0.10.0-rc.5/ACR_W2W_RC5.zip), close the game, then pick one way:
+Download [ACR_W2W_RC6.zip](../../releases/download/v0.10.0-rc.6/ACR_W2W_RC6.zip), close the game, then pick one way:
 
 **With the installer:** unpack the zip anywhere and double-click `Install.bat`. It finds the game through Steam, adds the mod loader (UE4SS) if you have none, and leaves your other mods alone. If Windows warns about it, choose **More info > Run anyway**.
 
@@ -153,12 +161,12 @@ The race is open as long as the host is on the Wheel to Wheel page or on the sta
 
 ## Try it alone
 
-Host a race and set **Test drivers** to 1 up to 5.
+Host a race and set **Test drivers** to 1 up to 9.
 
 ## If something is off
 
 - **"Not the same version":** your version and the host's can't race together. Take the newest one, both of you. The Wheel to Wheel page shows yours at the bottom right.
-- **It runs slower with others close by:** three more whole cars cost something. With three around you expect about a quarter less (88 down to 61-66 on our test PC, in Sweden). Up to six can race; how fast it runs with five around you has not been measured yet.
+- **It runs slower with others close by:** three more whole cars cost something. With three around you expect about a quarter less (88 down to 61-66 on our test PC, in Sweden). Up to ten can race; how fast it runs with nine around you has not been measured yet. Race with fewer if your PC is near its limit: the game draws every other car in full.
 - **"The mod's network part didn't start":** the page says why. An antivirus program may have taken a file away, or Windows doesn't let the game write into the mod's folder.
 - **No Wheel to Wheel tile:** the zip is unpacked in the wrong place. `dwmapi.dll` must be next to `acr.exe`.
 - **A short hitch every second, even alone:** if you also use ACR Recce and moved its folder, open ACR Recce from the new place and put it in the game again.

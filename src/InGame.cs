@@ -10,7 +10,7 @@ using System.Text;
 using System.Threading;
 
 [assembly: System.Reflection.AssemblyTitle("ACR W2W")]
-[assembly: System.Reflection.AssemblyVersion("0.10.0.5")]
+[assembly: System.Reflection.AssemblyVersion("0.10.0.6")]
 
 namespace W2W
 {
@@ -87,7 +87,7 @@ namespace W2W
     public static class Update
     {
         /// <summary>This version. version.txt says the same, and the two change together.</summary>
-        public const string Mine = "0.10.0-rc.5", Repo = "TechnoJaguar/acr-w2w-mod";
+        public const string Mine = "0.10.0-rc.6", Repo = "TechnoJaguar/acr-w2w-mod";
         /// <summary>Where a version is downloaded. Made here, from a version that was read as numbers: nothing in the file can lead anywhere else.</summary>
         public static string Page(string version) { return "https://github.com/" + Repo + "/releases/tag/v" + version; }
         /// <summary>Shows a page in the player's own browser.</summary>
@@ -246,7 +246,7 @@ namespace W2W
         {
             var s = _s; var now = Clock.Ms; if (s == null) { _stats = 0; return; } if (_stats == 0) { _stats = now; _heard = s.Client.Heard; _told = s.Client.Told; _pics = _b.Pictures; return; } if (now - _stats < 30000) return;
             double t = (now - _stats) / 1000; var c = s.Client; var l = c.Now(); int others = Math.Max(1, l.Players.Count(p => p.OnStage && p.Id != c.Id)); var g = _gt; var h = _ht;
-            Log.Say("how it goes: " + (s.Server != null ? "host" : "guest") + ", " + l.Phase + ", " + l.Players.Count + " player(s), ping " + (int)c.Ping + " ms, the game spoke " + (int)((_b.Pictures - _pics) / t) + " times a second, own car told " + (int)((c.Told - _told) / t) + ", each other car heard " + (int)((c.Heard - _heard) / t / others)
+            Log.Say("how it goes: " + (s.Server != null ? "host" : "guest") + ", " + l.Phase + ", " + l.Players.Count + " player(s), ping " + (int)c.Ping + " ms, the game spoke " + (int)((_b.Pictures - _pics) / t) + " times a second, own car told " + (int)((c.Told - _told) / t) + ", each other car heard (far ones less often) " + (int)((c.Heard - _heard) / t / others)
                 + (g != null ? ", line to the host: " + (g.Way == "" ? "none" : g.Way) + ", " + g.Lines + " so far" : "") + (h != null ? ", lines to guests: " + string.Join(" ", h.Ways().DefaultIfEmpty("none")) : "") + (c.Lost ? ", the host is not heard" : "")); if (s.Server != null) { var how = s.Server.How(); if (how != "") Log.Say("the guests' news: " + how); }
             _stats = now; _heard = c.Heard; _told = c.Told; _pics = _b.Pictures;
         }

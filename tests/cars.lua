@@ -15,4 +15,5 @@ is(C.read(g, log, 100) == "AlpineA110" and #logs == 1 and logs[1]:find("GetSelec
 C.st = {}; logs = {}; local old = { GetClass = function() error("no such thing") end, GetSelectedCarId = function() return "FordEscortRS" end }; is(C.read(old, log, 100) == "FordEscortRS", "a game that doesn't list its functions: the likely names are tried")
 C.st = {}; logs = {}; local none = { GetClass = function() return { ForEachFunction = function() end } end }; is(C.read(none, log, 100) == nil and #logs == 1 and logs[1]:find("could not be read"), "a garage that doesn't say: no car, and the log says so"); is(C.read(none, log, 103) == nil and #logs == 1, "it isn't asked again at once, nor said twice")
 g.GetSelectedCarVariantId = function() return fname("None") end; C.st = {}; is(C.read(g, log, 100) == nil, "no car chosen yet: none"); is(C.read(nil, log, 100) == nil, "no garage: none")
+local ten = {}; for i = 1, 10 do ten[i] = { name = "P" .. i, stage = "", me = i == 1, id = tostring(i) } end; is(#C.lines(ten, {}, false) == 10, "ten players, ten lines")
 os.exit(bad and 1 or 0)
