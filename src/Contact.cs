@@ -80,7 +80,7 @@ namespace W2W
         {
             var s = k.Last; var judge = Me < id; double dx = 0, dy = 0; k.Hits.RemoveAll(h => now - h.T > 1.5 || now < h.T - 1); k.Asks.RemoveAll(h => now - h.T > 1.5 || now < h.T - 1); k.Small.RemoveAll(h => now - h[0] > 1 || now < h[0] - 1);
             var w = State.Hits(s.Touch, 0, 0); k.Theirs = State.Ghost(w, Me);
-            for (int i = 0; i < w[1]; i++)
+            for (int i = 0; i < State.Many(w); i++) /* the upper bits of that byte are ghosts, of players 8 and up */
             {
                 int at = 2 + i * State.TouchOne, what = w[at + 2]; if (w[at] != Me || (judge ? what != Ask : what != Yes && what != No && what != Saw)) continue; double t = s.T / 1000 - BitConverter.ToUInt16(w, at + 4) / 1000.0, x = BitConverter.ToInt16(w, at + 6) * Kg, y = BitConverter.ToInt16(w, at + 8) * Kg;
                 var old = k.Asks.Find(q => q.N == w[at + 1] && Math.Abs(q.T - t) < 0.5); if (old != null) { if (old.X != x || old.Y != y || old.What != what) { old.X = x; old.Y = y; if (old.What == what && old.Took != null) { double fx = -x, fy = -y; Fit(ref fx, ref fy, old.Fast, a.M, Weight); old.Took.X += fx - old.Fx; old.Took.Y += fy - old.Fy; dx += (fx - old.Fx) / a.M; dy += (fy - old.Fy) / a.M; old.Fx = fx; old.Fy = fy; } else if (!judge) old.Done = false; old.What = what; } } else if (now - t < 1.2 && k.Asks.Count < 8) k.Asks.Add(new Knock { N = w[at + 1], What = what, Of = w[at + 3], T = t, X = x, Y = y });

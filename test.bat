@@ -19,6 +19,7 @@ texlua tests\course.lua "game/ACR W2W/Scripts" || exit /b 1
 texlua tests\contact.lua "game/ACR W2W/Scripts" || exit /b 1
 texlua tests\pause.lua "game/ACR W2W/Scripts" || exit /b 1
 texlua tests\jump.lua "game/ACR W2W/Scripts" || exit /b 1
+texlua tests\lamps.lua "game/ACR W2W/Scripts" || exit /b 1
 if not exist build\door mkdir build\door
 texlua tests\door.lua "game/ACR W2W/Scripts" build/door || exit /b 1
 if not exist build\empty mkdir build\empty

@@ -1,5 +1,5 @@
 -- The very lines of main.lua that write in the log that your own car was moved: what is a jump, who did it, and that plain driving says nothing.
-local f = assert(io.open(arg[1] .. "/main.lua", "rb")); local src = f:read("a"):gsub("\r\n", "\n"); f:close(); local part = assert(src:match("\n(function own%.push.-)\nlocal function my_lamps"), "the part of main.lua about jumps isn't where it was")
+local f = assert(io.open(arg[1] .. "/main.lua", "rb")); local src = f:read("a"):gsub("\r\n", "\n"); f:close(); local part = assert(src:match("\n(function own%.push.-)\nlocal function hanging"), "the part of main.lua about jumps isn't where it was")
 local bad = 0; local function is(good, what) print((good and "ok   " or "FAIL ") .. "jump: " .. what); if not good then bad = bad + 1 end end
 local said, own, contact, given; function log(s) said[#said + 1] = s end
 local function start() said = {}; own = {}; given = 0; contact = { push = function(_, _, x) given = given + x; return "back" end }; assert(load("local own, contact = ...\n" .. part))(own, contact) end
