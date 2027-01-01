@@ -2,7 +2,7 @@
 
 Wheel to wheel for Assetto Corsa Rally: up to 6 of you on the same stage at the same time, seeing each other's real cars. No server to rent and no port to open: one of you hosts, the others type a code. Unofficial fan tool. No game file is changed.
 
-This is a fork of [ACR W2W by KnedlOF](https://github.com/KnedlOF/ACR_W2W_muliplayer), who made the mod. It starts from version 0.9.3 and is now at **0.10.0 RC4**, a test version that has not been run in the game yet.
+This is a fork of [ACR W2W by KnedlOF](https://github.com/KnedlOF/ACR_W2W_muliplayer), who made the mod. It starts from version 0.9.3 and is now at **0.10.0 RC4**, a test version that has been raced in the game, including on the modded stage Vence Carros.
 
 **[Download 0.10.0 RC4](../../releases/tag/v0.10.0-rc.4)** (test version) or see [what's new](#whats-new-since-093)
 
@@ -54,9 +54,9 @@ What the game doesn't allow is a second driver at the pedals. So the others' car
 **When something is off**
 - The mod writes `w2w.log` in its own folder. Codes, IP addresses, keys and folder names are taken out of it. Player names can be in it. Share only that file, never the `link` folder.
 
-### Not tried yet
+### Tried so far, and not yet
 
-- RC3 has been raced over the internet by three players. RC4 has **not been run in the game yet**. It passes all 316 of its checks on Windows, and test players on RC3 and RC4 have joined each other outside the game.
+- RC3 has been raced over the internet by three players. RC4 has been raced too, including on Vence Carros, a modded stage of 14 km. Not every new part of it has been tried. It passes all 316 of its checks on Windows, and test players on RC3 and RC4 have joined each other outside the game.
 - Six players: how fast the game runs with five other cars around you has not been measured.
 - A real race with the packets passed on has not been driven yet.
 
