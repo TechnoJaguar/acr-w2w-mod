@@ -2,9 +2,9 @@
 
 Wheel to wheel for Assetto Corsa Rally: up to 10 of you on the same stage at the same time, seeing each other's real cars. No server to rent and no port to open: one of you hosts, the others type a code. Unofficial fan tool. No game file is changed.
 
-This is a fork of [ACR W2W by KnedlOF](https://github.com/KnedlOF/ACR_W2W_muliplayer), who made the mod. It starts from version 0.9.3 and is now at **0.10.0 RC7**, a test version that has not been run in the game yet. **Everybody in a race needs RC7 or RC6:** RC5 and older versions can't race with them.
+This is a fork of [ACR W2W by KnedlOF](https://github.com/KnedlOF/ACR_W2W_muliplayer), who made the mod. It starts from version 0.9.3 and is now at **0.10.0 RC10**, a test version that has not been run in the game yet. **Everybody in a race needs RC10, RC7 or RC6:** RC5 and older versions can't race with them.
 
-**[Download 0.10.0 RC7](../../releases/tag/v0.10.0-rc.7)** (test version) or see [what's new](#whats-new-since-093)
+**[Download 0.10.0 RC10](../../releases/tag/v0.10.0-rc.10)** (test version) or see [what's new](#whats-new-since-093)
 
 The original author's channels:
 
@@ -43,10 +43,16 @@ What the game doesn't allow is a second driver at the pedals. So the others' car
 - Nobody can pose as the host to start or stop a race, and a race changes hands only when its host hands it over or is really gone.
 - Who was removed stays out, also after a new code or under a new host.
 
+**New in RC10**
+- **Less lag when you hit another car.** In RC7 the game could stand still for up to two and a half seconds at a hit, on the PC of whoever had the hit. The mod no longer searches the whole game after such a moment and looks for the others' lights less often. With up to six other cars that is gone in our race; with seven or more it can still happen, and that is being worked on.
+- **Softer hits for motion seats.** A hard hit reaches your car over 0.15 seconds, no longer all at once. A motion seat got 20 to 190 g from the game's telemetry at a hit.
+- **Triple screens: the Wheel to Wheel page is on the middle monitor.** It was on the left one.
+- **The log says more.** Should the picture stand still again, `w2w.log` says for how long, whether it was the mod, and which part of it. After a crash of the game, the next log says at which step of the mod it was, if it was the mod's.
+
 **New in RC7**
 - **Test drivers drive again in a full race.** In RC6 all of them could stop for good as soon as a car was no solid one for player 8 or 9. Only the host needs RC7 for this.
 - **Smaller list of players during the race.** It takes a little over half the room it did.
-- **Brake lights on the others' cars.** They could not be seen. The mod now uses the game's own switch for them, makes them as bright as on your own car, and puts them on again should the game switch them off. This has not been seen in the game yet.
+- **Brake lights on the others' cars.** They could not be seen. The mod now uses the game's own switch for them, makes them as bright as on your own car, and puts them on again should the game switch them off.
 
 **New in RC6**
 - **Up to ten players,** the host counted, instead of six. The lists beside the road, in the pause menu, on the page and in the results have room for all of them.
@@ -77,15 +83,19 @@ What the game doesn't allow is a second driver at the pedals. So the others' car
 ### Tried so far, and not yet
 
 - RC6 has been raced over the internet by four people with six test drivers, on a map from a mod. The people drove it to the end, the test drivers stood still, which RC7 puts right. The mod itself took 1.17 ms per picture with nine other cars.
-- RC7 has **not been run in the game yet**, and ten people have not raced each other. It passes all 342 of its checks on Windows. Test players have joined by code through the live service, directly and passed on, RC6 and RC7 have joined each other, and outside the game the test drivers drove off in a full race.
-- New in RC7 and not seen in the game yet: the brake lights on the others' cars and the smaller list.
+- RC7 has been raced by four people with five test drivers, which drove this time, and the brake lights on the others' cars can be seen. Ten people have not raced each other.
+- RC10 has **not been run in the game yet**. A test build with the same changes against the lag (RC8, not published) has been raced by one player with six test drivers: eight touches, no standstill, 61 pictures a second. In a later race with more cars the game still stood still for up to 1.6 seconds.
+- RC10 passes all 342 of its checks on Windows, and has joined the build before it both ways. The connection through the live service, directly and passed on, was last checked with RC8.
+- Not seen in the game yet: the softer hits, the page on the middle monitor, and the smaller list from RC7.
 - How many frames per second the game keeps with nine other cars has not been measured. Nine whole cars cost something: race with fewer if your PC is near its limit.
 - From RC5, not confirmed in the game yet: whether the players see each other's chosen cars, where the lists are on triple screens, the REMOVE button on HDR screens, and laps on maps from mods that go round without saying so.
 - A real race with the packets passed on has not been driven yet.
 
 ### Known limits
 
-- **Everybody in a race needs RC7 or RC6.** RC5 and older versions can't join either, and the other way round.
+- With seven or more other cars the game can still stand still for a moment, at a hit or while the mod looks after the cars' bodies. Up to six were fine.
+- The game crashed once on the RC8 test build while the other cars were being made at the start of a stage. Which mod caused it isn't known: two others were loaded. RC10 doesn't fix that, but its log would name the step.
+- **Everybody in a race needs RC10, RC7 or RC6.** RC5 and older versions can't join either, and the other way round.
 - The host needs a good upload: about 7 Mbit/s for ten cars close together.
 - A race joined by address instead of by code can't be carried on by another player when the host leaves.
 - Now and then the game itself puts a car back, also near the start or at speed near the edge of the road. What sets it off is not known yet; the log says when it happens.
@@ -107,7 +117,7 @@ No other player's name is sent, and none from a private race. Who takes over a p
 
 ## Install (everybody)
 
-Download [ACR_W2W_RC7.zip](../../releases/download/v0.10.0-rc.7/ACR_W2W_RC7.zip), close the game, then pick one way:
+Download [ACR_W2W_RC10.zip](../../releases/download/v0.10.0-rc.10/ACR_W2W_RC10.zip), close the game, then pick one way:
 
 **With the installer:** unpack the zip anywhere and double-click `Install.bat`. It finds the game through Steam, adds the mod loader (UE4SS) if you have none, and leaves your other mods alone. If Windows warns about it, choose **More info > Run anyway**.
 

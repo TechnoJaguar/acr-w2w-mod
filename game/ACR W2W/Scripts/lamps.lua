@@ -2,7 +2,7 @@
 -- How bright the game makes a brake light, and on which parts, is read from your own car while you brake, and the others' cars get the same.
 local L = { log = function() end, bright = 1, parts = { "Lights_FL_Component", "Lights_FR_Component", "Lights_RL_Component", "Lights_RR_Component", "Boot_Component" } }
 local LOW, HIGH, BRAKE, BACK = FName("CarLights_LowBeamIntensity"), FName("CarLights_HighBeamIntensity"), FName("CarLights_BrakeIntensity"), FName("CarLights_ReverseIntensity")
-local PEDAL = 0.04 -- from here on the lights are on
+local watch = require("watch"); local PEDAL = 0.04 -- from here on the lights are on
 local function ok(o) return o ~= nil and o:IsValid() end
 local function get(m, k) return m:K2_GetScalarParameterValue(k) end
 local function glass(o, all) -- the switches of one part. all: whatever its name, for the search on your own car
@@ -30,9 +30,9 @@ local function switch(c, k, on) pcall(function() local o = c.actor.CarLights; if
 local function put(c, k, v) for _, m in ipairs(c.lamps) do if ok(m) then m:SetScalarParameterValue(k, v) end end end
 
 function L.glow(c, p, now)
-    if c.knew ~= L.more or not c.gathered or now - c.gathered > 5 or now < c.gathered then L.collect(c); c.gathered = now end -- the game may give a part new glass: then the old one would be switched, which nobody sees
-    local a = c.actor; local on = math.floor(p.lamps + 0.5); local stop, back = p.brake > PEDAL, on & 4 > 0; local want = stop and L.bright or 0; switch(c, "bBrakeLightsOn", stop); switch(c, "bReverseLightOn", back)
-    if want ~= c.stop then c.stop = want; put(c, BRAKE, want); if stop and not c.braked then c.braked = now; L.log(string.format("player %s brakes: %d light(s) of %s set to %.2f", tostring(c.id), #c.lamps, tostring(c.car), want)) end
+    if c.knew ~= L.more or not c.gathered or now - c.gathered > 30 + (c.id or 0) % 10 or now < c.gathered then watch.time("looking for the lights of player " .. tostring(c.id), L.collect, c); c.gathered = now end -- the game may give a part new glass: then the old one would be switched, which nobody sees
+    local a = c.actor; local on = math.floor(p.lamps + 0.5); local stop, back = p.brake > PEDAL, on & 4 > 0; local want = stop and L.bright or 0; watch.time("the switch for the lights of player " .. tostring(c.id), function() switch(c, "bBrakeLightsOn", stop); switch(c, "bReverseLightOn", back) end)
+    if want ~= c.stop then c.stop = want; watch.did("brake lights of player " .. tostring(c.id)); watch.time("the glass of player " .. tostring(c.id), put, c, BRAKE, want); if stop and not c.braked then c.braked = now; L.log(string.format("player %s brakes: %d light(s) of %s set to %.2f", tostring(c.id), #c.lamps, tostring(c.car), want)) end
     else -- does it stay? The game's own part for the lights knows nothing of this car's pedal, and may switch them off again
         local m = c.lamps[#c.lamps]; if m and ok(m) and math.abs(get(m, BRAKE) - want) > 0.01 then put(c, BRAKE, want); c.undone = (c.undone or 0) + 1; if c.undone == 5 then L.log("the game switches the brake lights of player " .. tostring(c.id) .. " back: its own part for the lights is stopped"); pcall(function() a.CarLights:SetComponentTickEnabled(false) end) end end
     end

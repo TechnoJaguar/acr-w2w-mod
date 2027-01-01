@@ -15,7 +15,7 @@ end
 local seen -- the last picture's size that was said in the log
 local function look() -- in the units of the widgets
     local l, world = StaticFindObject("/Script/UMG.Default__WidgetLayoutLibrary"), require("UEHelpers").GetWorld(); local s, k = l:GetViewportSize(world), l:GetViewportScale(world); if not (s.X > 100 and s.Y > 100 and k > 0.05) then return end
-    local side = S.side(s.X, s.Y); local is = string.format("%.0f x %.0f", s.X, s.Y); if is ~= seen then seen = is; S.log("screen: " .. is .. ", scale " .. string.format("%.2f", k) .. (side > 0 and string.format(": three monitors, the lists are on the middle one, from %.0f to %.0f", side, s.X - side) or ": one monitor")) end
+    local side = S.side(s.X, s.Y); local is = string.format("%.0f x %.0f", s.X, s.Y); if is ~= seen then seen = is; S.log("screen: " .. is .. ", scale " .. string.format("%.2f", k) .. (side > 0 and string.format(": three monitors, the mod is on the middle one, from %.0f to %.0f", side, s.X - side) or ": one monitor")) end
     return side / k
 end
 
@@ -27,7 +27,7 @@ function S.layer(make, tree, page)
         local t = os.clock(); if next and t < next and next - t < 5 then return end; next = t + 1
         local good, side = pcall(look); if not good or not side or math.abs(side - at) < 0.5 then return end; at = side; slot:SetOffsets({ Left = side, Top = 0, Right = side, Bottom = 0 })
     end
-    fit(); return mid, fit
+    fit(); return mid, fit, function() return at end -- the last: how far to the right it begins
 end
 
 -- For the log, once in a race on three monitors: where the game says that things straight ahead and 40 degrees to both sides are. It tells whether the marks over the cars can be right on the outer monitors.

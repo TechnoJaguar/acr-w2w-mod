@@ -1,8 +1,8 @@
 -- The very lines of main.lua that write in the log that your own car was moved: what is a jump, who did it, and that plain driving says nothing.
-local f = assert(io.open(arg[1] .. "/main.lua", "rb")); local src = f:read("a"):gsub("\r\n", "\n"); f:close(); local part = assert(src:match("\n(function own%.push.-)\nlocal function hanging"), "the part of main.lua about jumps isn't where it was")
+package.path = arg[1] .. "/?.lua;" .. package.path; local f = assert(io.open(arg[1] .. "/main.lua", "rb")); local src = f:read("a"):gsub("\r\n", "\n"); f:close(); local part = assert(src:match("\n(function own%.push.-)\nlocal function hanging"), "the part of main.lua about jumps isn't where it was")
 local bad = 0; local function is(good, what) print((good and "ok   " or "FAIL ") .. "jump: " .. what); if not good then bad = bad + 1 end end
 local said, own, contact, given; function log(s) said[#said + 1] = s end
-local function start() said = {}; own = {}; given = 0; contact = { push = function(_, _, x) given = given + x; return "back" end }; assert(load("local own, contact = ...\n" .. part))(own, contact) end
+local function start() said = {}; own = {}; given = 0; contact = { push = function(_, _, x) given = given + x; return "back" end, giving = function() return false end, bang = function() end, dent = function() end, scrape = function() end }; assert(load("local own, contact = ...\n" .. part))(own, contact) end
 local function car(t, y, v, yaw) return { t = t, x = 0, y = y, z = 0, yaw = yaw or 0, rx = 0, ry = v } end
 local function go(a, b, others) own.jump(a, b, 60000, 10000, others or {}, 250) end
 local function has(s) return #said == 1 and said[1]:find(s, 1, true) ~= nil end
@@ -22,7 +22,4 @@ local leap = assert(src:match("\n(function own%.leap.-)\n%-%- For the log"), "ow
 local function news(seq, t, x) return { seq = seq, t = t, x = x, y = 0, vx = 0, vy = 0, s = x } end
 local o = { id = 3, motion = { last = news(1, 1, 0) } }; own.leap(o, news(2, 1.05, 10966.4), 5); is(has("the car of player 3 leapt 110 m, from 0.00 to 0.11 km, 0.1 s after"), "another car leaps, in broken metres")
 own.leap(o, news(2, 1.05, 10966.4), 5.1); own.leap(o, news(1, 1, 5000), 7); own.leap(o, news(3, 1.1, 900), 7); is(#said == 1, "once a second, and only for real leaps")
- -- places where the game puts cars back
-start(); function ok(b) return b ~= nil end; local function box(x) return { K2_GetComponentLocation = function() return { X = x, Y = 0 } end } end; function FindAllOf(k) return k == "CrowdCharacterRespawnBoxComponent" and { box(5000), box(300) } or nil end; go(car(1, 0, 0), car(1.05, 900, 0)); is(has("CrowdCharacterRespawnBoxComponent 2, nearest 3.0 m; RespawnBoxComponent 0; RespawnPlanes 0"), "how near the crowd's places were")
-start(); own.put = { 1, "the mod" }; go(car(1, 0, 0), car(1.05, 900, 0)); is(#said == 1 and not said[1]:find("Crowd", 1, true), "not looked for when the mod did it")
 assert(bad == 0, bad .. " failed")

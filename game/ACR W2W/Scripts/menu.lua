@@ -85,14 +85,15 @@ return function(link, log, try, live)
         local m = main_menu(); if not m then return end; STEP, TALL = 88, 80; local tree = m.WidgetTree; local font = StaticFindObject(FONT); local all = make("CanvasPanel", tree); local q = { m = m, menu = m.MenuContentCanvas, all = all, rows = {}, people = {}, box = {}, dirty = true }
         if not ok(q.menu) then q.menu = tree.RootWidget:GetChildAt(0) end; local function full(s) s:SetAnchors({ Minimum = { X = 0, Y = 0 }, Maximum = { X = 1, Y = 1 } }); s:SetOffsets({ Left = 0, Top = 0, Right = 0, Bottom = 0 }) end
         local s = tree.RootWidget:AddChildToCanvas(all); full(s); s:SetZOrder(50); local back = make("Border", tree); back:SetBrushColor(rgb(DARK, 0.86)); full(all:AddChildToCanvas(back))
-        local function put(x, y, w, h, c) local z = all:AddChildToCanvas(c); z:SetPosition({ X = x, Y = y }); z:SetSize({ X = w, Y = h }); return c end
+        local mid; mid, q.fit, q.side = require("screen").layer(make, tree, all) -- dark all over, but what is on the page goes on the middle one of three monitors
+        local function put(x, y, w, h, c) local z = mid:AddChildToCanvas(c); z:SetPosition({ X = x, Y = y }); z:SetSize({ X = w, Y = h }); return c end
         local function text(x, y, w, size, c, just) local t = make("TextBlock", tree); if ok(font) then t.Font.FontObject = font end; t.Font.Size = size; t:SetJustification(just or 0); t:SetColorAndOpacity({ SpecifiedColor = rgb(c), ColorUseRule = 0 }); t:SetVisibility(3); return put(x, y, w, size * 2, t) end
         text(100, 70, 1200, 34, WHITE):SetText(FText("WHEEL TO WHEEL")); q.head = text(100, 130, 1720, 19, { 0.75, 0.75, 0.75 }); q.said = text(100, 176, 1720, 19, AMBER); q.news = text(1000, 1038, 820, 14, GREY, 2); q.who = text(880, 446, 900, 17, WHITE)
         for i = 1, ROWS do
             local y = TOP + (i - 1) * PITCH; local r = { y = y, back = make("Border", tree), edge = make("Border", tree), b = make("Button", tree), seg = {}, was = {} }; put(100, y, 720, HIGH, r.back); put(100, y, 6, HIGH, r.edge); r.title = text(126, y + 5, 420, 20, WHITE); r.about = text(126, y + 40, 680, 13, GREY)
-            for k = 1, 6 do r.seg[k] = { back = make("Border", tree) }; r.seg[k].at = all:AddChildToCanvas(r.seg[k].back); r.seg[k].text = text(LEFT, y + 22, 90, 13, WHITE, 1) end -- choices beside each other
-            r.track = make("Border", tree); put(746, y + 21, 60, 28, r.track); r.knob = make("Border", tree); r.knob:SetBrushColor(rgb(WHITE)); r.knob_at = all:AddChildToCanvas(r.knob); r.knob_at:SetSize({ X = 22, Y = 22 }) -- a switch
-            r.line = make("Border", tree); r.line:SetBrushColor(rgb(DIM, 0.6)); put(FROM, y + 32, LONG, 6, r.line); r.full = make("Border", tree); r.full:SetBrushColor(rgb(RED)); r.full_at = all:AddChildToCanvas(r.full); r.full_at:SetPosition({ X = FROM, Y = y + 32 }); r.grip = make("Border", tree); r.grip:SetBrushColor(rgb(WHITE)); r.grip_at = all:AddChildToCanvas(r.grip); r.grip_at:SetSize({ X = 14, Y = 26 }); r.mark = text(746, y + 18, 60, 17, WHITE, 2) -- a slider
+            for k = 1, 6 do r.seg[k] = { back = make("Border", tree) }; r.seg[k].at = mid:AddChildToCanvas(r.seg[k].back); r.seg[k].text = text(LEFT, y + 22, 90, 13, WHITE, 1) end -- choices beside each other
+            r.track = make("Border", tree); put(746, y + 21, 60, 28, r.track); r.knob = make("Border", tree); r.knob:SetBrushColor(rgb(WHITE)); r.knob_at = mid:AddChildToCanvas(r.knob); r.knob_at:SetSize({ X = 22, Y = 22 }) -- a switch
+            r.line = make("Border", tree); r.line:SetBrushColor(rgb(DIM, 0.6)); put(FROM, y + 32, LONG, 6, r.line); r.full = make("Border", tree); r.full:SetBrushColor(rgb(RED)); r.full_at = mid:AddChildToCanvas(r.full); r.full_at:SetPosition({ X = FROM, Y = y + 32 }); r.grip = make("Border", tree); r.grip:SetBrushColor(rgb(WHITE)); r.grip_at = mid:AddChildToCanvas(r.grip); r.grip_at:SetSize({ X = 14, Y = 26 }); r.mark = text(746, y + 18, 60, 17, WHITE, 2) -- a slider
             pcall(function() r.b:SetNavigationRuleBase(0, 3); r.b:SetNavigationRuleBase(1, 3) end) -- left and right change what stands in the row
             r.b:SetBackgroundColor({ R = 0, G = 0, B = 0, A = 0 }); put(100, y, 720, HIGH, r.b); q.rows[i] = r
         end
@@ -282,7 +283,7 @@ return function(link, log, try, live)
     end
     -- The mouse, in the measures of the page. The three lines about it are all the page knows of the mouse.
     local layout = StaticFindObject("/Script/UMG.Default__WidgetLayoutLibrary")
-    local function hand() local p = layout:GetMousePositionOnViewport(page.m); return p.X, p.Y end
+    local function hand() local p = layout:GetMousePositionOnViewport(page.m); return p.X - page.side(), p.Y end
     local function over_it(b) return b:IsHovered() end
     local function held(b) return b:IsPressed() end
     local function change(x, by) -- one step on, or back
@@ -326,7 +327,7 @@ return function(link, log, try, live)
         if s == "" and not page.asked and os.time() - (page.peek or 0) >= 2 then page.peek = os.time(); page.filled = false; order("peek") end
     end
     local function watch() -- every picture: a click is short, and the colour must follow the mouse at once
-        if not (ok(page.all) and ok(page.m)) then page = nil; return end; local over, keys, hit
+        if not (ok(page.all) and ok(page.m)) then page = nil; return end; page.fit(); local over, keys, hit
         for i, r in ipairs(page.rows) do if page.want and page.want[i] then if over_it(r.b) then over = i end; if r.b:HasKeyboardFocus() then keys = i end; if held(r.b) then hit = i end end end
         local writing; for i, b in ipairs(page.box) do if form and b:HasFocusedDescendants() or b:HasKeyboardFocus() then writing = i end end; if writing then page.writing = writing; page.wrote = os.clock() elseif page.writing and os.clock() - page.wrote > 0.4 then page.writing = nil end; hush(page.writing ~= nil or form and ui.state == "connecting", page.box[page.writing or 1]) -- Enter takes the focus out of a field before it gets here
         capitals(); local dots = writing ~= 1; if page.dots ~= dots then page.dots = dots; pcall(function() page.box[1]:SetIsPassword(dots) end) end -- the host's address can only be read while you type it

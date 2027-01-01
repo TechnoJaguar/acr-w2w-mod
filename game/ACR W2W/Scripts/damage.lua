@@ -1,7 +1,7 @@
 -- Everybody's damage on every PC. What is broken on your car is read here a little at a time and packed in 32 bytes; on the others' cars it is put on
 -- once, standing still: dents with the game's own dents, a loose panel at a fixed angle, a lost one unseen. Nothing there is left to the physics.
 -- The bytes, bit by bit: 8 for glass, 2 for each of 24 panels (0 whole, 1 loose, 2 hanging open, 3 gone), 15 for which dents there are, then for each dent how deep (5) and which shape (15, or 7 when there are more than nine)
-local D = {}; local WHOLE = ("\0"):rep(32); local NONE = FName("None"); local PANELS = 24
+local W = require("watch"); local D = {}; local WHOLE = ("\0"):rep(32); local NONE = FName("None"); local PANELS = 24
 local KM = StaticFindObject("/Script/Engine.Default__KismetMathLibrary")
 local function ok(o) return o ~= nil and o:IsValid() end
 local function bits() local t = {}; return t, function(v, n) for i = 0, n - 1 do t[#t + 1] = v >> i & 1 end end end
@@ -36,7 +36,7 @@ local function open(now, p, r, by) -- how far from its place: 0 closed, 1 a litt
 end
 function D.read(pawn, now)
     if now < (own.next or 0) and own.next - now < 1.5 then return own.blob end; own.next = now + 0.05; local id = pawn:GetFullName()
-    if own.id ~= id or not ok(own.brain) then own = { id = id, next = now + 1, blob = WHOLE, brain = brain(pawn), at = 0, hurt = { glass = 0, panel = {}, dent = {} }, rest = {}, peak = {}, seen = {}, by = { 0, 0, 0 } }; if ok(own.brain) then own.names = names(pawn, own.brain) end; return own.blob end
+    if own.id ~= id or not ok(own.brain) then own = { id = id, next = now + 1, blob = WHOLE, brain = W.time("looking for the dents of your own car", brain, pawn), at = 0, hurt = { glass = 0, panel = {}, dent = {} }, rest = {}, peak = {}, seen = {}, by = { 0, 0, 0 } }; if ok(own.brain) then own.names = names(pawn, own.brain) end; return own.blob end
     local n, hurt, at = own.names, own.hurt, own.at; if not n then return own.blob end; local dents = #n.dent; --[[ a car whose parts could not be read: whole for the others. Failing here every time kept its place from being told at all ]] local last = dents + #n.panel
     if at < dents then for i = at + 1, math.min(dents, at + 3) do local d = pawn.CarDeformer:GetDeformation(n.dent[i]); local was = hurt.dent[i]; if d < 0.02 then hurt.dent[i] = nil elseif not was or math.abs(was[1] - d) > 0.015 then hurt.dent[i] = { d, own.brain.DeformationControls[i].DeformationRand } end; own.at = i end
     else local all = own.brain.CarPieceControls; local fixed
@@ -68,13 +68,13 @@ local function hang(o, h, axis, degrees) -- turned round its hinge
 end
 function D.show(c, blob) -- only when it changed; also right after the car was made
     local a = c.actor; if not ok(a) or not c.pivot or not blob or #blob ~= 32 then return end; local k = c.scars; if k and k.actor ~= a then k = nil end; if not k and blob == WHOLE then return end
-    if not k then local b = brain(a); if not ok(b) then return end; k = learn(c, a, b); k.actor = a; c.scars = k end; local h = unpack_it(blob)
+    if not k then local b = W.time("looking for the dents of player " .. tostring(c.id), brain, a); if not ok(b) then return end; k = W.time("learning the parts of player " .. tostring(c.id), learn, c, a, b); k.actor = a; c.scars = k end; local h = unpack_it(blob)
     for i, o in ipairs(k.names.panel) do local o = k.part[i]; if ok(o) then local name = plain(k.names.panel[i]); local from, state = i, h.panel[i]; local up = k.by[ON[name] or ""]; if up and h.panel[up] > state then from = up; state = h.panel[up] end
             local key = state * 100 + from; if (k.state[i] or from) ~= key then local was = (k.state[i] or 0) // 100; k.state[i] = key
                 if state == 3 then o:SetVisibility(false, true) else if was == 3 then o:SetVisibility(true, true) end
                     if state == 0 then o:K2_SetRelativeTransform({ Translation = { X = 0, Y = 0, Z = 0 }, Rotation = { X = 0, Y = 0, Z = 0, W = 1 }, Scale3D = { X = 1, Y = 1, Z = 1 } }, false, {}, true)
                     else local axis, deg = loose(plain(k.names.panel[from]), k.at[from], state == 2); hang(o, k.at[from], axis, deg) end end end end end
-    local bent = false; for i, n in ipairs(k.names.dent) do local d = h.dent[i]; local depth, shape = d and d[1] or 0, d and d[2] or 0; local key = depth * 1e6 + shape; if (k.dent[i] or 0) ~= key then k.dent[i] = key; bent = true; a.CarDeformer:Deform(n, depth, false, shape) end end
+    local bent = false; for i, n in ipairs(k.names.dent) do local d = h.dent[i]; local depth, shape = d and d[1] or 0, d and d[2] or 0; local key = depth * 1e6 + shape; if (k.dent[i] or 0) ~= key then k.dent[i] = key; bent = true; W.time("a dent in the car of player " .. tostring(c.id), a.CarDeformer.Deform, a.CarDeformer, n, depth, false, shape) end end
     if bent then local m = a.DeformableCollider; m:SetComponentTickEnabled(true); k.turn = (k.turn or 0) + 1; local turn = k.turn -- the shape is only worked out for a few pictures, then it stays
         ExecuteInGameThreadAfterFrames(8, function() if k.turn == turn and ok(a) and ok(m) then m:SetComponentTickEnabled(false) end end) end
 end
